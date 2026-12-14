@@ -84,6 +84,27 @@ check_exec "config/includes.chroot/usr/local/bin/nexos-live-session.sh"
 check_file "config/includes.chroot/etc/systemd/system/nexos-live-session.service"
 
 echo ""
+echo "--- Archivos que deben estar en git ---"
+# .gitignore hid config/includes.chroot/usr/local/ for a long time: the files
+# existed on the dev machine but not in the clone, so the ISO and the CI
+# build had no nexos-tools, no self-destruct and no live session script.
+if [ -d .git ]; then
+    for tracked in \
+        config/includes.chroot/usr/local/bin/nexos-tools \
+        config/includes.chroot/usr/local/bin/nexos-live-session.sh \
+        config/includes.chroot/usr/local/sbin/self-destruct.sh \
+        config/hooks/live/07-calamares-config.chroot ; do
+        if git ls-files --error-unmatch "${tracked}" >/dev/null 2>&1; then
+            ok "En git: ${tracked}"
+        else
+            bad "No está en git: ${tracked} (el clon y la ISO no lo tendrían)."
+        fi
+    done
+else
+    warn "Sin repositorio git: no se puede comprobar qué archivos están versionados."
+fi
+
+echo ""
 echo "--- Sistema, seguridad y herramientas NexOS ---"
 check_exec "config/includes.chroot/usr/local/sbin/self-destruct.sh"
 check_file "config/includes.chroot/etc/systemd/system/self-destruct.service"

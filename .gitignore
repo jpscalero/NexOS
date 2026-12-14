@@ -1,9 +1,10 @@
-# live-build temporary directories
-.build/
-chroot/
-binary/
-cache/
-local/
+# live-build temporary directories (root only: "local/" used to hide
+# config/includes.chroot/usr/local/, which the ISO needs)
+/.build/
+/chroot/
+/binary/
+/cache/
+/local/
 
 # Build artifacts
 *.iso

@@ -1,0 +1,150 @@
+#!/bin/bash
+# ============================================================
+#  NexOS — nexos-tools
+#  Installs, on demand, the security tools that are not packaged
+#  in Debian 13. They are NOT part of the ISO: several of them
+#  (Metasploit, Ghidra, SecLists, wpscan, theHarvester) need
+#  third-party repositories that break a reproducible build.
+#
+#  Usage:  sudo nexos-tools            (menu)
+#          sudo nexos-tools <tool>
+# ============================================================
+set -u
+
+BOLD='\033[1m'
+GREEN='\033[0;32m'
+CYAN='\033[0;36m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
+NC='\033[0m'
+
+log()  { echo -e "${GREEN}[+]${NC} $1"; }
+warn() { echo -e "${YELLOW}[!]${NC} $1"; }
+err()  { echo -e "${RED}[x]${NC} $1"; }
+
+[ "${EUID}" -eq 0 ] || { err "Ejecuta con sudo: sudo nexos-tools"; exit 1; }
+command -v curl >/dev/null 2>&1 || { err "Falta curl."; exit 1; }
+
+install_metasploit() {
+    log "Metasploit Framework (instalador oficial de Rapid7)"
+    warn "Rapid7 no soporta Debian 13. Se intenta el instalador más reciente;"
+    warn "si el repositorio no tiene 'trixie', el comando terminará con aviso."
+    local tmp
+    tmp=$(mktemp)
+    if curl -fsSL -o "${tmp}" \
+        https://raw.githubusercontent.com/rapid7/metasploit-omnibus/master/config/templates/metasploit-framework-wrappers/msfupdate.erb; then
+        chmod 755 "${tmp}" && "${tmp}" || warn "El instalador de Rapid7 no soporta Debian 13. Usa la máquina virtual oficial de Metasploit o Docker."
+        rm -f "${tmp}"
+    else
+        err "No hay conexión con rapid7.com."
+    fi
+}
+
+install_seclists() {
+    log "SecLists (colección de wordlists)"
+    if [ -d /opt/nexos/seclists/.git ]; then
+        git -C /opt/nexos/seclists pull --ff-only || true
+    else
+        mkdir -p /opt/nexos
+        git clone --depth 1 https://github.com/danielmiessler/SecLists.git /opt/nexos/seclists
+    fi
+    ln -sfn /opt/nexos/seclists /usr/share/wordlists/seclists
+    log "Disponible en /usr/share/wordlists/seclists"
+}
+
+install_rockyou() {
+    log "rockyou.txt (wordlist clásica de contraseñas)"
+    local url="/usr/share/wordlists/rockyou.txt"
+    mkdir -p /usr/share/wordlists
+    if [ -f "${url}" ]; then
+        warn "Ya existe ${url}."
+        return 0
+    fi
+    if curl -fsSL -o "${url}" \
+        https://github.com/brannondorsey/naive-hashcat/releases/download/data/rockyou.txt; then
+        log "Guardado en ${url}"
+    else
+        err "No se pudo descargar rockyou.txt."
+    fi
+}
+
+pipx_install() {
+    local pkg="$1"
+    if ! command -v pipx >/dev/null 2>&1; then
+        apt-get install -y pipx >/dev/null 2>&1 || { err "Falta pipx (apt install pipx)."; return 1; }
+    fi
+    log "pipx install ${pkg}"
+    PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install "${pkg}" || return 1
+    command -v "${pkg}" >/dev/null 2>&1 || true
+}
+
+install_ghidra() {
+    log "Ghidra (descarga desde GitHub, requiere Java: default-jdk)"
+    local api url
+    api="https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest"
+    url=$(curl -fsSL "${api}" | grep -o 'https://[^"]*ghidra_[^"]*_PUBLIC.zip' | head -n 1)
+    if [ -z "${url}" ]; then
+        err "No se pudo obtener la última versión de Ghidra."
+        return 1
+    fi
+    curl -fsSL -o /tmp/ghidra.zip "${url}" && \
+        mkdir -p /opt/ghidra && unzip -q -o /tmp/ghidra.zip -d /opt/ghidra && \
+        rm -f /tmp/ghidra.zip
+    find /opt/ghidra -maxdepth 2 -name ghidraRun -exec chmod +x {} \;
+    log "Ghidra instalado en /opt/ghidra (ejecuta /opt/ghidra/*/ghidraRun)."
+}
+
+show_menu() {
+    echo -e "${CYAN}"
+    echo "  ╔═══════════════════════════════════════════════╗"
+    echo "  ║   NexOS — Herramientas opcionales             ║"
+    echo "  ╚═══════════════════════════════════════════════╝"
+    echo -e "${NC}"
+    echo "  1) Metasploit Framework"
+    echo "  2) SecLists (wordlists)"
+    echo "  3) rockyou.txt"
+    echo "  4) Ghidra (ingeniería inversa)"
+    echo "  5) wpscan (ruby gem)"
+    echo "  6) theHarvester (pipx)"
+    echo "  7) enum4linux-ng (pipx)"
+    echo "  8) volatility3 (pipx)"
+    echo "  0) Salir"
+    echo ""
+}
+
+run_tool() {
+    case "$1" in
+        metasploit|msf)      install_metasploit ;;
+        seclists)            install_seclists ;;
+        rockyou|wordlists)   install_seclists; install_rockyou ;;
+        ghidra)              install_ghidra ;;
+        wpscan)              apt-get install -y ruby ruby-dev build-essential zlib1g-dev >/dev/null 2>&1 && gem install wpscan ;;
+        theharvester)        pipx_install theHarvester ;;
+        enum4linux-ng)       pipx_install enum4linux-ng ;;
+        volatility3)         pipx_install volatility3 ;;
+        *)                   err "Herramienta desconocida: $1"; return 1 ;;
+    esac
+}
+
+if [ "$#" -ge 1 ]; then
+    run_tool "$1"
+    exit $?
+fi
+
+while true; do
+    show_menu
+    read -r -p "Opción: " opt
+    case "${opt}" in
+        1) install_metasploit ;;
+        2) install_seclists ;;
+        3) install_rockyou ;;
+        4) install_ghidra ;;
+        5) run_tool wpscan ;;
+        6) run_tool theharvester ;;
+        7) run_tool enum4linux-ng ;;
+        8) run_tool volatility3 ;;
+        0|"") exit 0 ;;
+        *) warn "Opción no válida." ;;
+    esac
+    echo ""
+done
