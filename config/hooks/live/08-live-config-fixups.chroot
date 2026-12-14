@@ -1,67 +1,61 @@
 #!/bin/bash
 # ============================================================
-#  NexOS — Live-Config Fixups
-#  config/hooks/live/08-live-config-fixups.chroot
-#  Final corrections for perfect live system boot
+#  NexOS — live-config fixups
+#  * LightDM is the display manager.
+#  * Autologin and the first-boot helper run ONLY on the live
+#    system. An installed NexOS must not autologin a user that
+#    Calamares deleted.
 # ============================================================
 set -e
 
 echo "[NexOS] Aplicando correcciones de live-config..."
 
-# ── 1. Ensure live-config reads our configuration ─────────
-mkdir -p /etc/live/config.conf.d
+NEXOS_USER="nexos"
 
-# ── 2. Create first-boot script ──────────────────────────
-cat <<'FIRSTBOOT' > /usr/local/bin/nexos-firstboot.sh
+# ---- First boot helper (live only) -------------------------------------
+cat > /usr/local/bin/nexos-firstboot.sh <<'FIRSTBOOT'
 #!/bin/bash
-# NexOS First Boot Script
-# Runs after live-config creates the live user
+# NexOS first boot on the live system: home ownership, desktop icon,
+# default shell and a locked root account.
+[ -d /run/live ] || exit 0
 
 NEXOS_USER="nexos"
-NEXOS_HOME="/home/$NEXOS_USER"
+NEXOS_HOME="/home/${NEXOS_USER}"
 
-# Wait for user home to exist
-for i in $(seq 1 30); do
-    [ -d "$NEXOS_HOME" ] && break
+for _ in $(seq 1 30); do
+    [ -d "${NEXOS_HOME}" ] && break
     sleep 1
 done
 
-if [ -d "$NEXOS_HOME" ]; then
-    # Ensure correct ownership
-    chown -R "$NEXOS_USER:$NEXOS_USER" "$NEXOS_HOME" 2>/dev/null || true
+if [ -d "${NEXOS_HOME}" ]; then
+    chown -R "${NEXOS_USER}:${NEXOS_USER}" "${NEXOS_HOME}" 2>/dev/null || true
 
-    # Set wallpaper for Plasma
-    if [ -d "$NEXOS_HOME/.config" ]; then
-        chown -R "$NEXOS_USER:$NEXOS_USER" "$NEXOS_HOME/.config"
+    # Installer shortcut on the desktop of the live session only
+    if [ -f /usr/share/applications/calamares-nexos.desktop ]; then
+        mkdir -p "${NEXOS_HOME}/Desktop"
+        cp /usr/share/applications/calamares-nexos.desktop \
+           "${NEXOS_HOME}/Desktop/calamares-nexos.desktop"
+        chmod +x "${NEXOS_HOME}/Desktop/calamares-nexos.desktop"
+        chown -R "${NEXOS_USER}:${NEXOS_USER}" "${NEXOS_HOME}/Desktop"
     fi
 
-    # Set Zsh as user shell if available
     if command -v zsh >/dev/null 2>&1; then
-        chsh -s /usr/bin/zsh "$NEXOS_USER" 2>/dev/null || true
-    fi
-
-    # Auto-login in SDDM (live session)
-    if [ -d /etc/sddm.conf.d ]; then
-        cat <<SDDM_CONF > /etc/sddm.conf.d/autologin.conf
-[Autologin]
-User=$NEXOS_USER
-Session=plasma
-SDDM_CONF
+        chsh -s /usr/bin/zsh "${NEXOS_USER}" 2>/dev/null || true
     fi
 fi
 
-# Disable this service after first run
-systemctl disable nexos-firstboot.service 2>/dev/null || true
-rm -f /etc/systemd/system/nexos-firstboot.service 2>/dev/null || true
-FIRSTBOOT
-chmod +x /usr/local/bin/nexos-firstboot.sh
+passwd -l root >/dev/null 2>&1 || true
 
-# ── 3. Create systemd service for first boot ─────────────
-cat <<EOF > /etc/systemd/system/nexos-firstboot.service
+systemctl daemon-reload 2>/dev/null || true
+FIRSTBOOT
+chmod 755 /usr/local/bin/nexos-firstboot.sh
+
+cat > /etc/systemd/system/nexos-firstboot.service <<'EOF'
 [Unit]
-Description=NexOS First Boot Configuration
-After=multi-user.target live-config.service
-Wants=display-manager.service
+Description=NexOS live first boot configuration
+After=multi-user.target
+ConditionPathExists=/run/live
+ConditionPathExists=/usr/local/bin/nexos-firstboot.sh
 
 [Service]
 Type=oneshot
@@ -72,59 +66,37 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 EOF
 
-# Enable first-boot service
-WANTS_DIR="/etc/systemd/system/multi-user.target.wants"
-mkdir -p "$WANTS_DIR"
-ln -sf /etc/systemd/system/nexos-firstboot.service "$WANTS_DIR/nexos-firstboot.service"
-
-# ── 4. Configure SDDM for live session ───────────────────
-mkdir -p /etc/sddm.conf.d
-cat <<EOF > /etc/sddm.conf.d/nexos.conf
-[Theme]
-Current=breeze
-CursorTheme=breeze_cursors
-
-[General]
-InputMethod=
-Numlock=on
-
-[Users]
-MaximumUid=60000
-MinimumUid=1000
-
-[Autologin]
-User=nexos
-Session=plasma
-Relogin=false
-EOF
-
-# ── 5. Set SDDM as display manager ───────────────────────
-if [ -f /usr/bin/sddm ]; then
-    echo "/usr/bin/sddm" > /etc/X11/default-display-manager 2>/dev/null || true
+# ---- Live session unit (autologin before the greeter) ------------------
+if [ -f /etc/systemd/system/nexos-live-session.service ]; then
+    ln -sf /etc/systemd/system/nexos-live-session.service \
+           /etc/systemd/system/multi-user.target.wants/nexos-live-session.service
 fi
 
-# Enable SDDM
-SVC_FILE=""
-for dir in /lib/systemd/system /usr/lib/systemd/system; do
-    if [ -f "$dir/sddm.service" ]; then
-        SVC_FILE="$dir/sddm.service"
-        break
-    fi
-done
-if [ -n "$SVC_FILE" ]; then
-    ln -sf "$SVC_FILE" "$WANTS_DIR/sddm.service"
+mkdir -p /etc/systemd/system/multi-user.target.wants
+ln -sf /etc/systemd/system/nexos-firstboot.service \
+       /etc/systemd/system/multi-user.target.wants/nexos-firstboot.service
+
+# ---- LightDM as display manager ---------------------------------------
+if [ -x /usr/sbin/lightdm ] || [ -x /usr/bin/lightdm ]; then
+    echo "/usr/sbin/lightdm" > /etc/X11/default-display-manager
+    ln -sf /usr/lib/systemd/system/lightdm.service \
+           /etc/systemd/system/display-manager.service
+else
+    echo "[NexOS] AVISO: lightdm no está instalado."
 fi
 
-# ── 6. Configure Locales (Spanish + English) ─────────────
+# Remove leftovers of a previous SDDM setup
+rm -rf /etc/sddm.conf /etc/sddm.conf.d
+
+# ---- Locales and timezone ---------------------------------------------
 if [ -f /etc/locale.gen ]; then
-    echo "es_ES.UTF-8 UTF-8" >> /etc/locale.gen
-    echo "en_US.UTF-8 UTF-8" >> /etc/locale.gen
-    locale-gen 2>/dev/null || true
-    update-locale LANG=es_ES.UTF-8 2>/dev/null || true
+    sed -i 's/^# *es_ES.UTF-8 UTF-8/es_ES.UTF-8 UTF-8/' /etc/locale.gen
+    sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
+    locale-gen >/dev/null 2>&1 || true
+    update-locale LANG=es_ES.UTF-8 >/dev/null 2>&1 || true
 fi
 
-# ── 7. Set Timezone ──────────────────────────────────────
 ln -sf /usr/share/zoneinfo/Europe/Madrid /etc/localtime
-echo "Europe/Madrid" > /etc/timezone 2>/dev/null || true
+echo "Europe/Madrid" > /etc/timezone
 
-echo "[NexOS] ✅ Correcciones de live-config aplicadas."
+echo "[NexOS] Correcciones de live-config aplicadas."

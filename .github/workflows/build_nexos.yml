@@ -16,33 +16,37 @@ jobs:
       options: --privileged
     permissions:
       contents: write
-    
+
     steps:
-    - name: Descargar Código
+    - name: Descargar código
       uses: actions/checkout@v4
 
-    - name: Preparar Entorno de Compilación
+    - name: Preparar entorno de compilación
       run: |
         apt-get update
         apt-get install -y \
           live-build debootstrap curl dos2unix sudo \
           plymouth plymouth-themes \
-          isolinux syslinux-common syslinux-efi \
+          isolinux syslinux-common syslinux-efi syslinux-utils \
+          grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed \
+          mtools dosfstools \
           xorriso squashfs-tools coreutils
-        
+
         # Ensure Linux line endings and execution permissions
         find . -name "*.sh" -exec dos2unix {} +
         find . -name "*.chroot" -exec dos2unix {} +
-        find . -name "*.conf" -exec dos2unix {} +
-        find . -name "*.toml" -exec dos2unix {} +
+        find . -name "*.cfg" -exec dos2unix {} +
         find ./auto -type f -exec dos2unix {} + 2>/dev/null || true
-        
+        find ./config/includes.binary -type f -exec dos2unix {} + 2>/dev/null || true
+
         chmod +x build_nexos.sh verify_integrity.sh
         chmod +x auto/config auto/build auto/clean
         chmod +x config/hooks/live/*.chroot
         chmod +x config/includes.chroot/opt/nexos/*.sh 2>/dev/null || true
+        chmod +x config/includes.chroot/usr/local/bin/nexos-tools
+        chmod +x config/includes.chroot/usr/local/sbin/self-destruct.sh
 
-    - name: Verificar Integridad
+    - name: Verificar integridad
       run: ./verify_integrity.sh
 
     - name: Compilar ISO
@@ -50,7 +54,7 @@ jobs:
         export DEBIAN_FRONTEND=noninteractive
         ./build_nexos.sh
 
-    - name: Subir Artifact ISO
+    - name: Subir artifact ISO
       uses: actions/upload-artifact@v4
       with:
         name: NexOS-ISO
@@ -61,7 +65,7 @@ jobs:
         if-no-files-found: error
         retention-days: 7
 
-    - name: Crear Release en GitHub
+    - name: Crear release en GitHub
       if: startsWith(github.ref, 'refs/tags/v')
       uses: softprops/action-gh-release@v2
       with:
@@ -72,29 +76,33 @@ jobs:
         name: NexOS Versión ${{ github.ref_name }}
         body: |
           ## NexOS ${{ github.ref_name }} — Vanguard Edition
-          
+
           Versión oficial de NexOS ${{ github.ref_name }}.
-          
+
           ### Características
           - **Base:** Debian 13 (Trixie)
-          - **Escritorio:** XFCE4 Minimalista y de Alto Rendimiento
-          - **Pentesting:** Suite completa (Nmap, Wireshark, Metasploit, Hashcat, Bettercap, SQLMap, etc.)
+          - **Escritorio:** XFCE con LightDM, tema, fondos y splash NexOS
+          - **Pentesting:** Nmap, Wireshark, Hashcat, Hydra, SQLMap, Aircrack-ng, Bettercap, Impacket y más
           - **Seguridad:** AppArmor, ClamAV, Suricata IDS, USBGuard, AIDE, Fail2ban, Lynis
-          - **Privacidad:** DNS-over-HTTPS, Tor, I2P, WireGuard, MAC randomization, Firejail
+          - **Privacidad:** dnscrypt-proxy, Tor, I2P, WireGuard, MAC aleatoria, Firejail
           - **Servidor:** Docker, PostgreSQL, Redis, MariaDB, Nginx, Apache, Ansible
-          - **Instalador:** Instalador gráfico Calamares
-          - **Arranque:** Soporte híbrido BIOS + UEFI
-          - **Shell:** Zsh con autosuggestions, syntax-highlighting, fzf
-          
+          - **Instalador:** Calamares (BIOS + UEFI)
+          - **Shell:** Zsh con autosuggestions, syntax-highlighting y fzf
+
+          ### Herramientas opcionales
+          Metasploit, Ghidra, SecLists, wpscan, theHarvester y volatility3 no están
+          en el repositorio de Debian 13. Se instalan con `sudo nexos-tools`.
+
           ### Credenciales por defecto
           - **Usuario:** `nexos`
           - **Contraseña:** `nexos`
-          
+
           ### Herramientas CLI
           - `nexos-harden` — Asistente de seguridad interactivo
           - `nexos-clean` — Limpieza y privacidad
           - `nexos-netmon` — Monitor de red en tiempo real
-          
+          - `nexos-tools` — Instalador de herramientas opcionales
+
           ### Checksums
           Verifica tu descarga con el archivo `.sha256`.
         draft: false

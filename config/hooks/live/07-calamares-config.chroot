@@ -1,17 +1,19 @@
 #!/bin/bash
-# Hook de Configuración del Instalador Calamares para NexOS
-# Configura el instalador gráfico Calamares con la marca NexOS.
-
+# ============================================================
+#  NexOS — Calamares installer configuration
+#  Writes the sequence and the module configuration the ISO needs:
+#  unpackfs (squashfs path), users, bootloader, partition,
+#  displaymanager (LightDM) and removeuser (drops the live user).
+# ============================================================
 set -e
 
-echo "Configurando instalador Calamares con marca NexOS..."
+echo "[NexOS] Configurando Calamares..."
 
-# 1. Crear directorio de marca de Calamares
 BRANDING_DIR="/etc/calamares/branding/nexos"
-mkdir -p "$BRANDING_DIR"
+MODULES_DIR="/etc/calamares/modules"
+mkdir -p "${BRANDING_DIR}" "${MODULES_DIR}"
 
-# 2. Crear descriptor de marca
-cat <<EOF > "$BRANDING_DIR/branding.desc"
+cat > "${BRANDING_DIR}/branding.desc" <<'EOF'
 ---
 componentName:  nexos
 welcomeStyleCalamares: true
@@ -42,39 +44,38 @@ style:
     sidebarTextSelect:  "#1dc1d1"
 EOF
 
-# 3. Copiar logo para la marca de Calamares
 if [ -f /usr/share/pixmaps/nexos-logo.png ]; then
-    cp /usr/share/pixmaps/nexos-logo.png "$BRANDING_DIR/logo.png"
+    cp /usr/share/pixmaps/nexos-logo.png "${BRANDING_DIR}/logo.png"
 fi
 
-# 4. Crear presentación de diapositivas mínima
-cat <<EOF > "$BRANDING_DIR/show.qml"
-import QtQuick 2.0
+cat > "${BRANDING_DIR}/show.qml" <<'EOF'
+import QtQuick 2.15
 
 Presentation {
     id: presentation
 
     Slide {
         Image {
-            id: background
+            id: logo
             source: "logo.png"
-            width: 200; height: 200
+            width: 160; height: 160
             fillMode: Image.PreserveAspectFit
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: -40
         }
         Text {
-            anchors.horizontalCenter: background.horizontalCenter
-            anchors.top: background.bottom
+            anchors.horizontalCenter: logo.horizontalCenter
+            anchors.top: logo.bottom
             anchors.topMargin: 20
             text: "Bienvenido a NexOS"
             font.pixelSize: 24
             color: "#1dc1d1"
         }
         Text {
-            anchors.horizontalCenter: background.horizontalCenter
-            anchors.top: background.bottom
-            anchors.topMargin: 60
-            text: "Tu SO profesional de pentesting y desarrollo."
+            anchors.horizontalCenter: logo.horizontalCenter
+            anchors.top: logo.bottom
+            anchors.topMargin: 56
+            text: "Sistema basado en Debian 13 (Trixie)"
             font.pixelSize: 14
             color: "#ffffff"
         }
@@ -82,10 +83,15 @@ Presentation {
 }
 EOF
 
-# 5. Configurar ajustes de Calamares
-cat <<EOF > /etc/calamares/settings.conf
+# ---- Installer sequence ------------------------------------------------
+cat > /etc/calamares/settings.conf <<'EOF'
 ---
 modules-search: [ local, /usr/lib/calamares/modules ]
+
+instances:
+  - id: removeuser
+    module: removeuser
+    config: removeuser.conf
 
 sequence:
   - show:
@@ -105,10 +111,12 @@ sequence:
     - keyboard
     - localecfg
     - users
+    - removeuser@removeuser
     - displaymanager
     - networkcfg
     - hwclock
     - services-systemd
+    - grubcfg
     - bootloader
     - umount
   - show:
@@ -119,14 +127,81 @@ prompt-install: true
 dont-chroot: false
 EOF
 
-# 6. Crear entrada de escritorio de Calamares para la sesión live
-mkdir -p /usr/share/applications
-cat <<EOF > /usr/share/applications/calamares-nexos.desktop
+# ---- Module configuration ---------------------------------------------
+cat > "${MODULES_DIR}/unpackfs.conf" <<'EOF'
+---
+unpack:
+    - source: "/run/live/medium/live/filesystem.squashfs"
+      sourcefs: "squashfs"
+      destination: ""
+EOF
+
+cat > "${MODULES_DIR}/removeuser.conf" <<'EOF'
+---
+users:
+    - nexos
+EOF
+
+cat > "${MODULES_DIR}/users.conf" <<'EOF'
+---
+defaultGroups:
+    - users
+    - lp
+    - audio
+    - cdrom
+    - video
+    - plugdev
+    - netdev
+    - bluetooth
+    - sudo
+autologinGroup: autologin
+sudoersGroup: sudo
+setRootPassword: false
+doAutoLogin: false
+userShell: /bin/bash
+EOF
+
+cat > "${MODULES_DIR}/bootloader.conf" <<'EOF'
+---
+efiBootLoader: "grub"
+grubInstall: "grub-install"
+grubMkconfig: "grub-mkconfig"
+grubCfg: "/boot/grub/grub.cfg"
+efiBootMgr: "efibootmgr"
+installEFIFallback: true
+EOF
+
+cat > "${MODULES_DIR}/displaymanager.conf" <<'EOF'
+---
+displaymanagers:
+    - lightdm
+basicSetup: false
+EOF
+
+cat > "${MODULES_DIR}/partition.conf" <<'EOF'
+---
+efiSystemPartition:     "/boot/efi"
+userSwapChoices:
+    - none
+    - small
+    - suspend
+    - file
+ensureSuspendToDisk:    true
+drawNestedPartitions:   false
+alwaysShowPartitionLabels: true
+initialPartitioningChoice: erase
+initialSwapChoice: none
+defaultFileSystemType:  "ext4"
+availableFileSystemTypes:  ["ext4", "btrfs", "xfs"]
+EOF
+
+# ---- Launcher (shown in the live menu and on the live desktop) --------
+cat > /usr/share/applications/calamares-nexos.desktop <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Instalar NexOS
-GenericName=Instalador del Sistema
-Comment=Instalar NexOS en tu disco duro
+GenericName=Instalador del sistema
+Comment=Instalar NexOS en el disco duro
 Exec=pkexec calamares
 Icon=calamares
 Terminal=false
@@ -135,9 +210,4 @@ Categories=Qt;System;
 Keywords=instalador;calamares;sistema;
 EOF
 
-# 7. Añadir icono del instalador al escritorio (vía skel)
-mkdir -p /etc/skel/Desktop
-cp /usr/share/applications/calamares-nexos.desktop /etc/skel/Desktop/ 2>/dev/null || true
-chmod +x /etc/skel/Desktop/calamares-nexos.desktop 2>/dev/null || true
-
-echo "Instalador Calamares configurado con marca NexOS."
+echo "[NexOS] Calamares configurado."

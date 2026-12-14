@@ -5,9 +5,9 @@
 # <p align="center">🚀 NexOS</p>
 
 <p align="center">
-  <strong>La distribución Debian 13 (Trixie) definitiva para Pentesting, Servidores y Aprendizaje Experimental.</strong>
+  <strong>Distribución basada en Debian 13 (Trixie) para pentesting, servidores y aprendizaje.</strong>
   <br>
-  <em>Soporte Dual Boot: Compatible con BIOS/Legacy y UEFI.</em>
+  <em>Arranque híbrido: BIOS/Legacy y UEFI.</em>
 </p>
 
 <p align="center">
@@ -21,52 +21,78 @@
 
 ## 🌟 ¿Por qué NexOS?
 
-NexOS nace de la necesidad de tener un entorno de trabajo que sea tan potente para el **pentesting** como estable para la **administración de servidores**. Construido sobre la base sólida de **Debian Trixie**, ofrece una experiencia de usuario moderna con **KDE Plasma** y una suite de herramientas industriales pre-configuradas.
+NexOS parte de **Debian 13 (Trixie)** y añade un escritorio **XFCE** ligero
+con identidad propia, herramientas de seguridad listas para usar y un
+instalador gráfico (Calamares) para pasar del live al disco.
 
 ---
 
-## ✨ Características Destacadas
+## ✨ Características
 
 | 🛡️ Seguridad | 🌐 Servidores | 💻 Escritorio | 🤖 Automatización |
 | :--- | :--- | :--- | :--- |
-| **Metasploit**, **Nmap**, **Wireshark** y más. | **Nginx**, **MariaDB** y **SSH** listos para usar. | **KDE Plasma** ultra-personalizado y fluido. | Compilación 100% automática en **GitHub Actions**. |
+| **Nmap**, **Wireshark**, **Hashcat**, **Impacket** y más. | **Nginx**, **MariaDB**, **PostgreSQL**, **Docker**, **SSH**. | **XFCE**, LightDM, tema y Plymouth NexOS. | ISO automática con **GitHub Actions** y **GitLab CI**. |
 
 ---
 
-## 📂 Documentación y Guías
-Para una experiencia completa, consulta nuestra documentación oficial en la Wiki:
-👉 **[Wiki de NexOS](https://github.com/jpscalero/NexOS/wiki)**
+## 📂 Documentación
+
+- [Guía de compilación](docs/BUILD_GUIDE.md)
+- [Herramientas incluidas y opcionales](docs/TOOLS_LIST.md)
+- [Arquitectura](docs/ARCHITECTURE.md)
+- [Registro de cambios](CHANGELOG.md)
 
 ---
 
-## 🛠️ Inicio Rápido
+## 🛠️ Inicio rápido
 
 ### 1. Obtener la ISO
-- **GitHub Release (Recomendado)**: Descarga la última versión estable desde la sección de **[Releases](https://github.com/jpscalero/NexOS/releases)**.
-- **Compilación Manual**: Crea tu propia versión permanente simplemente creando un `Tag` en Git.
 
-### 2. Credenciales por Defecto
+- **GitHub Actions (recomendado):** descarga el artefacto `NexOS-ISO` o la
+  versión de **[Releases](https://github.com/jpscalero/NexOS/releases)**.
+- **Compilación propia:** `sudo ./scripts/setup_host.sh && sudo ./build_nexos.sh`
+  en Debian 12/13 o en el contenedor `debian:trixie`. Windows no puede
+  compilarla; usa Docker, WSL2 o la GitHub Action.
+
+### 2. Credenciales por defecto (sesión live)
+
 | Usuario | Contraseña | Hostname |
 | :--- | :--- | :--- |
-| `nexos` | `nexos` | `nexos` |
+| `nexos` | `live` | `nexos` |
+
+El live entra solo (autologin) y tiene `sudo` sin contraseña, así que no hace
+falta escribir la contraseña. Si la pides con `passwd`, la clave del usuario
+live es `live` (la fija live-config). El login de `root` está bloqueado. El
+autologin existe **solo** en el live: un sistema instalado muestra la pantalla
+de login normal. La ISO arranca también con **Secure Boot** activado.
+
+### 3. Después de instalar
+
+```bash
+sudo nexos-harden     # asistente: SSH, firewall, servicios, Lynis
+sudo nexos-tools      # herramientas opcionales (Metasploit, Ghidra, SecLists…)
+sudo nexos-clean      # limpieza y privacidad
+sudo nexos-netmon     # monitor de red
+```
 
 ---
 
-## 🚀 Hoja de Ruta (Roadmap)
-Estamos trabajando constantemente para mejorar. Algunos de nuestros próximos hitos incluyen:
-- [ ] Soporte para arquitectura ARM (Raspberry Pi).
-- [ ] Integración de un instalador gráfico avanzado.
-- [ ] Suite de análisis de malware aislada.
-Ver más en **[ROADMAP.md](ROADMAP.md)**.
+## 🚀 Hoja de ruta
+
+- [ ] Soporte ARM64 (Raspberry Pi).
+- [ ] Aplicación de bienvenida gráfica.
+- [ ] Repositorio propio de paquetes `.deb`.
+
+Ver **[ROADMAP.md](ROADMAP.md)**.
 
 ---
 
-## 🤝 Comunidad y Gobernanza
-NexOS es un proyecto abierto y profesional. Valoramos la colaboración y la seguridad:
+## 🤝 Comunidad
+
 - 🐞 **¿Encontraste un error?** Abre un [Bug Report](https://github.com/jpscalero/NexOS/issues/new?template=bug_report.md).
 - 💡 **¿Tienes una idea?** Envía una [Feature Request](https://github.com/jpscalero/NexOS/issues/new?template=feature_request.md).
-- 🛡️ **Seguridad**: Lee nuestra [Política de Seguridad](SECURITY.md).
-- 📜 **Conducta**: Revisa nuestro [Código de Conducta](CODE_OF_CONDUCT.md).
+- 🛡️ **Seguridad:** lee la [Política de Seguridad](SECURITY.md).
+- 📜 **Conducta:** revisa el [Código de Conducta](CODE_OF_CONDUCT.md).
 
 ---
 

@@ -1,7 +1,5 @@
-#!/bin/sh
-# Script de Limpieza Automática de NexOS
-# Wrapper para lb clean.
+#!/bin/bash
+# NexOS — wrapper around `lb clean`.
+set -euo pipefail
 
-set -e
-
-lb clean noauto "${@}"
+lb clean --all "${@}"

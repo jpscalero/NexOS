@@ -32,10 +32,10 @@ rsync
 rclone
 lftp
 
-## Firewall Extras
+## Network Tooling
 net-tools
 iputils-ping
-dnsutils
+bind9-dnsutils
 traceroute
 mtr-tiny
 whois

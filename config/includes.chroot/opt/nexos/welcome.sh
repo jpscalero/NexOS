@@ -1,56 +1,48 @@
 #!/bin/bash
 # ============================================================
-#  NexOS — Welcome Script (First Boot)
+#  NexOS — Welcome message (first login of each user)
 #  /opt/nexos/welcome.sh
 # ============================================================
 
-# Only show once
 FLAG="$HOME/.config/nexos-welcomed"
-if [[ -f "$FLAG" ]]; then
-    exit 0
-fi
+[ -f "${FLAG}" ] && exit 0
 
-# Use kdialog for KDE Plasma
-if command -v kdialog &>/dev/null; then
-    kdialog --title "⚡ Bienvenido a NexOS" --msgbox \
-"¡Bienvenido a NexOS Vanguard Edition!
-Tu sistema operativo seguro, privado y listo para todo.
+MESSAGE="¡Bienvenido a NexOS 1.0 (Vanguard)!
+Un sistema basado en Debian 13 (Trixie).
 
-🔒 Seguridad activa:
-  • Firewall UFW (pre-configurado, puertos esenciales)
+🔒 Seguridad activa
+  • Firewall UFW (deny incoming, puertos 2222, 80 y 443)
   • Fail2ban (protección anti-fuerza bruta)
   • AppArmor (control de acceso obligatorio)
-  • Suricata IDS (detección de intrusiones en red)
-  • USBGuard (control de dispositivos USB)
-  • ClamAV (antimalware con escaneo diario)
-  • AIDE (detección de integridad de archivos)
-  • Kernel hardening (ASLR, anti-SYN flood)
+  • ClamAV (escaneo diario) y AIDE (integridad de archivos)
+  • Kernel endurecido con sysctl
 
-🕵️ Privacidad activa:
-  • DNS-over-HTTPS (dnscrypt-proxy)
-  • MAC aleatorio en cada conexión WiFi
-  • Firefox hardenizado (anti-tracking)
-  • Proxychains4 + Tor + I2P disponibles
-  • Firejail para sandboxing de apps
-  • KeePassXC como gestor de contraseñas
+🕵️ Privacidad disponible
+  • dnscrypt-proxy, Tor, I2P y proxychains4
+  • MAC aleatoria en cada conexión WiFi
+  • Firefox con anti-rastreo y HTTPS obligatorio
+  • Firejail y KeePassXC
 
-🖥️ Servidor (desactivados por defecto):
+🖥️ Servidores (parados por defecto)
   • SSH, Nginx, Apache, Docker, PostgreSQL, Redis, MariaDB
   • Actívalos con: sudo nexos-harden
 
-🛠️ Herramientas disponibles:
-  • nexos-harden  — Asistente de seguridad interactivo
-  • nexos-clean   — Limpieza y privacidad
-  • nexos-netmon  — Monitor de red en tiempo real
+🛠️ Comandos
+  • nexos-harden  Asistente de seguridad
+  • nexos-clean   Limpieza y privacidad
+  • nexos-netmon  Monitor de red
+  • nexos-tools   Metasploit, Ghidra, SecLists y más
 
-⚡ Pentesting: Nmap, Metasploit, Wireshark, Hashcat, Hydra,
-   SQLMap, Aircrack-ng, Bettercap, y 100+ herramientas más.
+⚡ Pentesting incluido: Nmap, Wireshark, Hashcat, Hydra,
+   SQLMap, Aircrack-ng, Bettercap, Impacket…
 
-📊 Auditoría: Ejecuta 'sudo lynis audit system'." 2>/dev/null
-elif command -v zenity &>/dev/null; then
-    zenity --info --title="⚡ NexOS" --width=500 \
-        --text="Bienvenido a NexOS. Ejecuta 'sudo nexos-harden' para configurar tu sistema." 2>/dev/null
+📊 Auditoría: sudo lynis audit system"
+
+if command -v zenity >/dev/null 2>&1; then
+    zenity --info --title="NexOS" --width=560 --text="${MESSAGE}" 2>/dev/null
+elif command -v xmessage >/dev/null 2>&1; then
+    xmessage -center "${MESSAGE}" 2>/dev/null
 fi
 
-mkdir -p "$(dirname "$FLAG")"
-touch "$FLAG"
+mkdir -p "$(dirname "${FLAG}")"
+touch "${FLAG}"

@@ -1,6 +1,7 @@
 # ============================================================
 #  NexOS — Desktop & Daily Use Packages
-#  KDE Plasma desktop environment, productivity, and multimedia
+#  XFCE 4 + LightDM (Debian 13 "Trixie")
+#  Every name below exists in the Debian 13 archive.
 # ============================================================
 
 ## Display Manager
@@ -8,25 +9,32 @@ lightdm
 lightdm-gtk-greeter
 lightdm-gtk-greeter-settings
 
-## XFCE4 Desktop (Minimalista)
+## XFCE desktop
 xfce4
 xfce4-goodies
 xfce4-terminal
 xfce4-taskmanager
 xfce4-whiskermenu-plugin
 xfce4-screenshooter
+xfce4-power-manager
+xfce4-notifyd
+xfce4-panel-profiles
 thunar-archive-plugin
 thunar-media-tags-plugin
+thunar-volman
 gvfs-backends
+gvfs-fuse
+xarchiver
+catfish
 mousepad
 ristretto
 
-## Appearance & Themes
+## Appearance
 greybird-gtk-theme
 numix-icon-theme
 papirus-icon-theme
 
-## Fonts (Premium Typography)
+## Fonts
 fonts-noto
 fonts-noto-color-emoji
 fonts-hack
@@ -34,77 +42,98 @@ fonts-firacode
 fonts-jetbrains-mono
 fonts-cascadia-code
 fonts-inter
+fonts-dejavu
 
-## Web Browser
+## Web and mail
 firefox-esr
-
-## Email
 thunderbird
 
-## Office Suite
-libreoffice-calc
+## Office
 libreoffice-writer
+libreoffice-calc
 libreoffice-impress
-libreoffice-draw
-libreoffice-qt6
 
-## Media Players
+## Multimedia
 vlc
 mpv
-kamoso
-
-## Graphics & Design
-gimp
-inkscape
-
-## Audio Stack (Pipewire)
 pipewire
 pipewire-audio
 pipewire-pulse
 wireplumber
-pavucontrol-qt
+pavucontrol
 
-## File Management
-filelight
-partitionmanager
+## Graphics
+gimp
+inkscape
 
-## System Utilities
+## Desktop utilities
 flameshot
+zenity
 xdg-utils
 xdg-user-dirs
-xdg-desktop-portal-kde
-kcharselect
-print-manager
-skanlite
-ktorrent
+xdg-desktop-portal-gtk
+dbus-x11
+at-spi2-core
+x11-xserver-utils
+system-config-printer
+cups
+cups-filters
 
-## Sistema Live (CRÍTICO para arranque live)
+## Bluetooth (the bluetooth group is created by the build hook)
+bluez
+blueman
+
+## X server and graphics drivers
+xserver-xorg
+libgl1-mesa-dri
+mesa-utils
+
+## Networking (tray applet included)
+network-manager
+network-manager-gnome
+network-manager-openvpn
+network-manager-openconnect
+
+## Live system (user-setup creates the live user, live-config needs it)
 live-boot
 live-config
 live-config-systemd
+user-setup
 
-## Arranque e Inicio de Sesión
+## Boot splash
 plymouth
 plymouth-themes
+plymouth-label
 
-## Dependencias QML para temas SDDM
-qml-module-qtquick2
-qml-module-qtquick-layouts
-qml-module-qtquick-controls2
-
-## Instalador (Calamares)
+## Installer (Calamares) and everything it runs on the target disk
 calamares
 calamares-settings-debian
+pkexec
+mate-polkit
+udisks2
+polkitd
+parted
+e2fsprogs
+dosfstools
+ntfs-3g
+mtools
+squashfs-tools
+lvm2
+os-prober
+efibootmgr
+grub-pc-bin
+grub-efi-amd64-bin
 
-## Firmware (Soporte universal de hardware)
+## Firmware (universal hardware support)
 firmware-linux
 firmware-linux-nonfree
 firmware-realtek
 firmware-iwlwifi
 firmware-atheros
 firmware-misc-nonfree
+firmware-sof-signed
 
-## Utilidades Básicas
+## Base utilities
 sudo
 bash-completion
 fastfetch
@@ -112,7 +141,3 @@ htop
 curl
 wget
 git
-
-## Networking GUI
-network-manager
-network-manager-openvpn

@@ -1,37 +1,49 @@
-#!/bin/sh
+#!/bin/bash
 # ============================================================
 #  NexOS — DB Setup Hook (PostgreSQL & MariaDB)
+#  MariaDB 11 (Debian 13) removed the query cache. Setting
+#  query_cache_* here made the server fail to start, so only
+#  InnoDB options that MariaDB 11 still supports are written.
 # ============================================================
-
 set -e
 
-echo "=> Configurando PostgreSQL y MariaDB (Optimizaciones y Auditoría)..."
+echo "[NexOS] Configurando PostgreSQL y MariaDB..."
 
-# Ensure MariaDB config directory exists
-mkdir -p /etc/mysql/mariadb.conf.d
-echo "Configurando MariaDB..."
-cat <<EOF > /etc/mysql/mariadb.conf.d/99-nexos-tuning.cnf
+if [ -d /etc/mysql/mariadb.conf.d ]; then
+    cat > /etc/mysql/mariadb.conf.d/99-nexos-tuning.cnf <<'EOF'
 [mysqld]
-# NexOS Tuning for High-Performance Data Management
+# NexOS tuning. Valid for MariaDB 11.x (query cache was removed in 11.0).
 innodb_buffer_pool_size = 512M
 innodb_log_file_size = 128M
-query_cache_size = 0
-query_cache_type = 0
+innodb_flush_method = O_DIRECT
+max_connections = 200
 EOF
+fi
 
 if [ -d /etc/postgresql ]; then
-    PG_VER=$(ls /etc/postgresql | head -n 1)
-    if [ -n "$PG_VER" ]; then
-        echo "Configurando PostgreSQL $PG_VER..."
-        PG_CONF="/etc/postgresql/$PG_VER/main/postgresql.conf"
-        if [ -f "$PG_CONF" ]; then
-            sed -i "s/#shared_buffers = 128MB/shared_buffers = 512MB/g" "$PG_CONF"
-            sed -i "s/#work_mem = 4MB/work_mem = 16MB/g" "$PG_CONF"
-            sed -i "s/#maintenance_work_mem = 64MB/maintenance_work_mem = 128MB/g" "$PG_CONF"
+    PG_VER=$(ls /etc/postgresql 2>/dev/null | head -n 1 || true)
+    if [ -n "${PG_VER}" ]; then
+        PG_CONF="/etc/postgresql/${PG_VER}/main/postgresql.conf"
+        if [ -f "${PG_CONF}" ]; then
+            echo "[NexOS] Aplicando tuning a PostgreSQL ${PG_VER}..."
+            sed -i "s/^#shared_buffers = .*/shared_buffers = 512MB/" "${PG_CONF}"
+            sed -i "s/^#work_mem = .*/work_mem = 16MB/" "${PG_CONF}"
+            sed -i "s/^#maintenance_work_mem = .*/maintenance_work_mem = 128MB/" "${PG_CONF}"
         fi
     fi
 fi
 
-# The SQL audit file /opt/nexos/sql/optimize_audit.sql will be available 
-# for the user to run once the live system boots and services are active.
-echo "=> Configuración de bases de datos inyectada. Ejecute /opt/nexos/sql/optimize_audit.sql post-arranque para roles de auditoría."
+cat > /opt/nexos/sql/README.txt <<'EOF'
+SQL helpers
+===========
+optimize_audit.sql creates a read-only "nexos_audit" role in
+PostgreSQL and MariaDB. Replace the placeholder password before use:
+
+  PostgreSQL:  sudo -u postgres psql -f /opt/nexos/sql/optimize_audit.sql
+  MariaDB:     sudo mariadb < /opt/nexos/sql/optimize_audit.sql
+
+The servers are stopped by default. Start them with:
+  sudo systemctl start mariadb   |   sudo systemctl start postgresql
+EOF
+
+echo "[NexOS] Bases de datos configuradas."

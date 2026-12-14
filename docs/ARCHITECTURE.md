@@ -9,7 +9,7 @@ NexOS is a modular, Debian-based Linux distribution designed for security profes
 3.  **Customization Layer (Hooks & Config)**:
     *   `config/hooks/live/*.chroot`: Scripts that run inside the system during the build to install tools, configure services, and apply branding.
     *   `config/includes.chroot/`: Overlay of files that are copied directly into the system's root (e.g., configurations in `/etc/skel`).
-4.  **Desktop Layer (KDE Plasma)**: A customized desktop environment tuned for performance and "Premium" aesthetics.
+4.  **Desktop Layer (XFCE + LightDM)**: A light desktop with the NexOS theme, wallpaper and greeter. XFCE keeps the ISO small and boots on modest hardware.
 
 ## 🔄 Building Process
 

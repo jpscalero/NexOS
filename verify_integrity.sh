@@ -1,10 +1,13 @@
 #!/bin/bash
-# Script de Verificación de Integridad NexOS v3.0 (XFCE Minimalista)
-# Este script comprueba el entorno de compilación y archivos de configuración.
+# ============================================================
+#  NexOS — Repository Integrity Check
+#  Runs before the build. Checks that every file referenced by the
+#  build exists, that hooks are executable and that all shell code
+#  parses. It does not need root and it does not touch the network.
+# ============================================================
 
-set -e
+set -uo pipefail
 
-# Colores
 GREEN='\033[0;32m'
 RED='\033[0;31m'
 YELLOW='\033[0;33m'
@@ -13,84 +16,151 @@ NC='\033[0m'
 ERRORS=0
 WARNINGS=0
 
+ok()   { echo -e "[${GREEN}OK${NC}] $1"; }
+bad()  { echo -e "[${RED}FALTA${NC}] $1"; ERRORS=$((ERRORS + 1)); }
+warn() { echo -e "[${YELLOW}AVISO${NC}] $1"; WARNINGS=$((WARNINGS + 1)); }
+
 check_file() {
-    if [ -f "$1" ]; then
-        echo -e "[${GREEN}OK${NC}] $1"
+    if [ -f "$1" ]; then ok "$1"; else bad "$1"; fi
+}
+
+check_exec() {
+    if [ -f "$1" ] && [ -x "$1" ]; then
+        ok "$1 (ejecutable)"
+    elif [ -f "$1" ]; then
+        warn "$1 existe pero no es ejecutable"
     else
-        echo -e "[${RED}FALTA${NC}] $1"
-        ERRORS=$((ERRORS + 1))
+        bad "$1"
     fi
 }
 
 echo "============================================"
-echo "  Verificación de Integridad NexOS (XFCE)"
+echo "  Verificación de integridad NexOS"
 echo "============================================"
 echo ""
 
-# 1. Scripts Principales
-echo "--- Scripts Principales de Compilación ---"
-check_file "build_nexos.sh"
-check_file "verify_integrity.sh"
+echo "--- Scripts principales ---"
+check_exec "build_nexos.sh"
+check_exec "verify_integrity.sh"
 
-# 2. Scripts Auto
 echo ""
-echo "--- Scripts Auto (estilo Kali) ---"
-check_file "auto/config"
-check_file "auto/build"
-check_file "auto/clean"
+echo "--- Scripts de live-build (auto/) ---"
+check_exec "auto/config"
+check_exec "auto/build"
+check_exec "auto/clean"
 
-# 3. Listas de Paquetes
 echo ""
-echo "--- Listas de Paquetes ---"
-for list in desktop tools server pentesting privacy; do
+echo "--- Listas de paquetes ---"
+for list in desktop tools server pentesting privacy security; do
     check_file "config/package-lists/${list}.list.chroot"
 done
 
-# 4. Hooks de Compilación (XFCE y Privacidad)
 echo ""
-echo "--- Hooks de Compilación ---"
-check_file "config/hooks/live/03-db-setup.chroot"
-check_file "config/hooks/live/04-wallpaper.chroot"
-check_file "config/hooks/live/05-self-destruct.chroot"
+echo "--- Hooks de compilación ---"
+hook_count=0
+for hook in config/hooks/live/*.chroot; do
+    [ -e "${hook}" ] || continue
+    hook_count=$((hook_count + 1))
+    check_exec "${hook}"
+done
+if [ "${hook_count}" -eq 0 ]; then
+    bad "No se encontró ningún hook en config/hooks/live/"
+fi
 
-# 5. Componentes de Privacidad y Base de Datos
 echo ""
-echo "--- Componentes del Sistema ---"
-check_file "config/includes.chroot/usr/local/sbin/self-destruct.sh"
+echo "--- Escritorio XFCE ---"
+check_file "config/includes.chroot/etc/lightdm/lightdm.conf.d/nexos.conf"
+check_file "config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/nexos.conf"
+check_file "config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
+check_file "config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
+check_file "config/includes.chroot/etc/xdg/autostart/nexos-wallpaper.desktop"
+check_exec "config/includes.chroot/opt/nexos/set-wallpaper.sh"
+check_file "config/includes.chroot/usr/share/wallpapers/nexos/wallpaper.png"
+check_file "config/includes.chroot/usr/share/plymouth/themes/nexos/nexos.plymouth"
+
+echo ""
+echo "--- Sesión live ---"
+check_exec "config/includes.chroot/usr/local/bin/nexos-live-session.sh"
+check_file "config/includes.chroot/etc/systemd/system/nexos-live-session.service"
+
+echo ""
+echo "--- Sistema, seguridad y herramientas NexOS ---"
+check_exec "config/includes.chroot/usr/local/sbin/self-destruct.sh"
 check_file "config/includes.chroot/etc/systemd/system/self-destruct.service"
+check_file "config/includes.chroot/usr/local/bin/nexos-tools"
+check_file "config/includes.chroot/opt/nexos/harden.sh"
+check_file "config/includes.chroot/opt/nexos/cleanup.sh"
+check_file "config/includes.chroot/opt/nexos/netmonitor.sh"
+check_file "config/includes.chroot/opt/nexos/welcome.sh"
+check_file "config/includes.chroot/etc/ssh/sshd_config.d/nexos.conf"
+check_file "config/includes.chroot/etc/ssh/nexos-banner"
+check_file "config/includes.chroot/etc/sysctl.d/99-nexos-hardening.conf"
+check_file "config/includes.chroot/etc/fail2ban/jail.local"
 check_file "config/includes.chroot/opt/nexos/sql/optimize_audit.sql"
 
-# 6. Dashboard
 echo ""
-echo "--- Dashboard Web ---"
+echo "--- Dashboard ---"
 check_file "config/includes.chroot/opt/nexos/dashboard/index.html"
 check_file "config/includes.chroot/opt/nexos/dashboard/update-status.sh"
 check_file "config/includes.chroot/etc/cron.d/nexos-dashboard"
 
-# 7. Verificación de Sintaxis de Scripts Shell
 echo ""
-echo "--- Verificación de Sintaxis de Scripts ---"
-for script in build_nexos.sh verify_integrity.sh auto/config auto/build auto/clean config/hooks/live/*.chroot; do
-    if [ -f "$script" ]; then
-        if bash -n "$script" 2>/dev/null; then
-            echo -e "[${GREEN}OK${NC}] Sintaxis: $script"
-        else
-            echo -e "[${RED}FALLO${NC}] Error de sintaxis: $script"
-            ERRORS=$((ERRORS + 1))
-        fi
+echo "--- Arranque BIOS/UEFI ---"
+check_file "config/includes.binary/boot/grub/grub.cfg"
+check_file "config/includes.binary/isolinux/isolinux.cfg"
+
+echo ""
+echo "--- Sintaxis de scripts (bash) ---"
+for script in build_nexos.sh verify_integrity.sh auto/config auto/build auto/clean \
+              scripts/*.sh config/hooks/live/*.chroot \
+              config/includes.chroot/opt/nexos/*.sh \
+              config/includes.chroot/usr/local/bin/*.sh \
+              config/includes.chroot/usr/local/sbin/*.sh \
+              config/includes.chroot/etc/update-motd.d/* \
+              config/includes.chroot/etc/cron.daily/* ; do
+    [ -f "${script}" ] || continue
+    if bash -n "${script}" 2>/dev/null; then
+        ok "Sintaxis: ${script}"
+    else
+        bad "Error de sintaxis: ${script}"
     fi
 done
 
-# 8. Resumen Final
+echo ""
+echo "--- Comprobaciones de contenido ---"
+if grep -rqi "xfce" config/package-lists/ && grep -rqi "^kde-plasma-desktop" config/package-lists/; then
+    warn "Las listas mezclan XFCE y KDE Plasma."
+else
+    ok "Las listas de paquetes no mezclan escritorios."
+fi
+
+if grep -rq "autologin-user" config/includes.chroot/etc/lightdm/ 2>/dev/null; then
+    bad "Hay autologin en la imagen base: un sistema instalado intentaría entrar como un usuario borrado."
+else
+    ok "El autologin se crea solo en la sesión live."
+fi
+
+for pkg in squashfs-tools grub-pc-bin grub-efi-amd64-bin efibootmgr os-prober calamares pkexec mate-polkit; do
+    if grep -qx "${pkg}" config/package-lists/desktop.list.chroot; then
+        ok "Calamares: ${pkg}"
+    else
+        bad "Falta ${pkg} en desktop.list.chroot (el instalador no funcionaría)."
+    fi
+done
+
+if file config/includes.chroot/etc/ssh/nexos-banner 2>/dev/null | grep -qi "UTF-16"; then
+    bad "El banner SSH está en UTF-16 (debe ser texto ASCII/UTF-8)."
+else
+    ok "El banner SSH es texto plano."
+fi
+
 echo ""
 echo "============================================"
-if [ $ERRORS -eq 0 ]; then
-    echo -e "  ${GREEN}✅ ¡Todas las verificaciones pasaron! Listo para compilar.${NC}"
+if [ "${ERRORS}" -eq 0 ]; then
+    echo -e "  ${GREEN}✅ Verificación correcta (${WARNINGS} aviso(s)). Listo para compilar.${NC}"
 else
-    echo -e "  ${RED}❌ $ERRORS problema(s) encontrado(s). Corregir antes de compilar.${NC}"
+    echo -e "  ${RED}❌ ${ERRORS} problema(s) y ${WARNINGS} aviso(s). Corrige antes de compilar.${NC}"
 fi
 echo "============================================"
 
-if [ $ERRORS -gt 0 ]; then
-    exit 1
-fi
+[ "${ERRORS}" -eq 0 ] || exit 1

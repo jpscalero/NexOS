@@ -13,7 +13,8 @@
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'nexos_audit') THEN
-    CREATE ROLE nexos_audit WITH LOGIN PASSWORD 'Aud1t!N3x0s_S3cur3' NOSUPERUSER INHERIT NOCREATEDB NOCREATEROLE NOREPLICATION;
+    -- IMPORTANT: change CHANGE_ME before running this file.
+    CREATE ROLE nexos_audit WITH LOGIN PASSWORD 'CHANGE_ME' NOSUPERUSER INHERIT NOCREATEDB NOCREATEROLE NOREPLICATION;
   END IF;
 END
 $$;
@@ -28,7 +29,8 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO nexos_audit;
 -- MariaDB Configuration
 -- ==========================================
 -- Create Audit User
-CREATE USER IF NOT EXISTS 'nexos_audit'@'localhost' IDENTIFIED BY 'Aud1t!N3x0s_S3cur3';
+-- IMPORTANT: change CHANGE_ME before running this file.
+CREATE USER IF NOT EXISTS 'nexos_audit'@'localhost' IDENTIFIED BY 'CHANGE_ME';
 
 -- Grant SELECT privileges to the audit user globally
 GRANT SELECT, SHOW VIEW ON *.* TO 'nexos_audit'@'localhost';

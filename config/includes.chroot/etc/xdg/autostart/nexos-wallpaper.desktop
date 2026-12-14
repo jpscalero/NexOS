@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NexOS Wallpaper
+Comment=Apply the NexOS wallpaper to every monitor
+Exec=/opt/nexos/set-wallpaper.sh
+Icon=nexos-logo
+Terminal=false
+NoDisplay=true
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true

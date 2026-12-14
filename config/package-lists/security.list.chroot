@@ -27,7 +27,6 @@ chkrootkit
 ## Security Auditing & Compliance
 lynis
 aide
-debsums
 checksecurity
 
 ## System Auditing
@@ -36,7 +35,6 @@ auditd
 ## Password & Authentication Policies
 libpam-pwquality
 libpam-tmpdir
-libpam-umask
 libpam-google-authenticator
 
 ## Automatic Security Updates

@@ -1,43 +1,43 @@
-#!/bin/sh
+#!/bin/bash
 # ============================================================
-#  NexOS — Custom Wallpaper Hook
+#  NexOS — Wallpaper hook (XFCE + LightDM)
+#  XFCE needs one property per monitor, so the user session applies
+#  the wallpaper with /opt/nexos/set-wallpaper.sh (autostart).
+#  This hook prepares the files and the greeter background.
 # ============================================================
-
 set -e
 
-echo "=> Configurando fondo de pantalla personalizado..."
+echo "[NexOS] Configurando el fondo de pantalla..."
 
-# 1. Aseguramos que exista el directorio destino
-WALLPAPER_DIR="/usr/share/desktop-base/active-theme/wallpaper/contents/images"
-mkdir -p "$WALLPAPER_DIR"
+WP="/usr/share/wallpapers/nexos/wallpaper.png"
 
-# Aquí deberías copiar tu imagen. Como placeholder, crearemos un enlace simbólico
-# asumiendo que tienes un fondo en /opt/nexos/assets/wallpaper.jpg o similar.
-# En este script, preparamos la ruta:
-TARGET_WALLPAPER="/usr/share/backgrounds/nexos-wallpaper.jpg"
-
-if [ ! -f "$TARGET_WALLPAPER" ]; then
-    # Si no hay imagen provista, se usará el default del sistema.
-    # Pero dejamos el sistema preparado.
-    mkdir -p "/usr/share/backgrounds"
-    touch "$TARGET_WALLPAPER"
+if [ ! -f "${WP}" ]; then
+    echo "[NexOS] AVISO: falta ${WP}; se usará un fondo del tema Greybird."
+    WP="/usr/share/backgrounds/xfce/xfce-shapes.svg"
 fi
 
-ln -sf "$TARGET_WALLPAPER" "$WALLPAPER_DIR/1920x1080.svg"
+# Keep the XFCE default background path in sync
+mkdir -p /usr/share/backgrounds/xfce
+if [ -f "${WP}" ]; then
+    ln -sf "${WP}" /usr/share/backgrounds/xfce/nexos.png
+fi
 
-# 2. Forzar aplicación mediante xfconf-query
-# Como xfconf-query requiere una sesión X activa, creamos un script de autoinicio
-# que se ejecutará al iniciar sesión en XFCE4.
+# Legacy alternative used by desktop-base consumers
+if [ -f "${WP}" ] && command -v update-alternatives >/dev/null 2>&1; then
+    mkdir -p /usr/share/images/desktop-base
+    update-alternatives --install \
+        /usr/share/images/desktop-base/desktop-background \
+        desktop-background "${WP}" 200 >/dev/null 2>&1 || true
+fi
 
-mkdir -p /etc/xdg/autostart/
+# LightDM greeter background
+if [ -f /etc/lightdm/lightdm-gtk-greeter.conf.d/nexos.conf ] && [ -f "${WP}" ]; then
+    sed -i "s|^background=.*|background=${WP}|" /etc/lightdm/lightdm-gtk-greeter.conf.d/nexos.conf
+fi
 
-cat << 'EOF' > /etc/xdg/autostart/nexos-wallpaper.desktop
-[Desktop Entry]
-Type=Application
-Name=NexOS Wallpaper Setter
-Exec=bash -c 'sleep 2; xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image -s /usr/share/backgrounds/nexos-wallpaper.jpg || true'
-NoDisplay=true
-Terminal=false
-EOF
+# GRUB background
+if [ -f /etc/default/grub ]; then
+    sed -i "s|^GRUB_BACKGROUND=.*|GRUB_BACKGROUND=\"${WP}\"|" /etc/default/grub
+fi
 
-echo "=> Script de autoinicio creado para forzar el wallpaper con xfconf-query."
+echo "[NexOS] Fondo configurado: ${WP}"

@@ -1,7 +1,5 @@
-#!/bin/sh
-# Script de Compilación Automática de NexOS
-# Wrapper para lb build con registro de logs.
-
-set -e
+#!/bin/bash
+# NexOS — wrapper around `lb build` with logging and real exit status.
+set -euo pipefail
 
 lb build noauto "${@}" 2>&1 | tee build.log

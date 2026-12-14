@@ -7,18 +7,24 @@ build_iso:
   stage: build
   tags:
     - docker
-  # live-build requires privileges to mount filesystems (proc, sysfs) in chroot
+  # live-build needs privileges to mount proc/sysfs inside the chroot.
   # Your GitLab runner must be configured with privileged = true in config.toml
   before_script:
     - apt-get update
-    - apt-get install -y sudo live-build debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin mtools
+    - apt-get install -y sudo live-build debootstrap squashfs-tools xorriso \
+        isolinux syslinux-common syslinux-efi grub-pc-bin grub-efi-amd64-bin \
+        grub-efi-amd64-signed shim-signed \
+        mtools dosfstools plymouth plymouth-themes dos2unix
   script:
-    - chmod +x ./build_nexos.sh
+    - chmod +x ./build_nexos.sh ./verify_integrity.sh ./auto/*
+    - chmod +x ./config/hooks/live/*.chroot
+    - ./verify_integrity.sh
     - ./build_nexos.sh
   artifacts:
     name: "nexos-trixie-iso"
     paths:
       - "*.iso"
+      - "*.sha256"
     expire_in: 1 week
   rules:
     - if: $CI_COMMIT_BRANCH == "main"

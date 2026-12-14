@@ -1,11 +1,40 @@
-#!/bin/sh
+#!/bin/bash
 # ============================================================
-#  NexOS — Enable Self-Destruct Service Hook
+#  NexOS — Self-Destruct Service
+#  The unit stays INSTALLED but DISABLED. Wiping data automatically
+#  at shutdown is a destructive default, so the user enables it on
+#  purpose (see /etc/nexos/self-destruct.conf).
 # ============================================================
-
 set -e
 
-echo "=> Configurando permisos y servicio para Self-Destruct..."
+echo "[NexOS] Preparando el servicio self-destruct (desactivado)..."
 
-chmod +x /usr/local/sbin/self-destruct.sh
-systemctl enable self-destruct.service
+SERVICE="/etc/systemd/system/self-destruct.service"
+
+if [ -f /usr/local/sbin/self-destruct.sh ]; then
+    chmod 700 /usr/local/sbin/self-destruct.sh
+fi
+
+mkdir -p /etc/nexos
+if [ ! -f /etc/nexos/self-destruct.conf ]; then
+    cat > /etc/nexos/self-destruct.conf <<'EOF'
+# NexOS self-destruct configuration
+# Set ENABLED=yes to wipe swap and temporary data at shutdown.
+# Enable the unit with:  sudo systemctl enable self-destruct.service
+ENABLED=no
+
+# Paths wiped at shutdown (one per line, space separated)
+PATHS="/home/*/.bash_history /home/*/.zsh_history /root/.bash_history /home/*/.local/share/recently-used.xbel"
+
+# Also overwrite every swap device that blkid identifies
+WIPE_SWAP=no
+EOF
+    chmod 600 /etc/nexos/self-destruct.conf
+fi
+
+if [ -f "${SERVICE}" ]; then
+    # Make sure it is not enabled by default in a fresh image
+    systemctl disable self-destruct.service >/dev/null 2>&1 || true
+fi
+
+echo "[NexOS] Servicio self-destruct listo y desactivado."

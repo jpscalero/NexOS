@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NexOS Welcome
+Comment=Run the NexOS welcome message once per user
+Exec=/opt/nexos/welcome.sh
+Icon=nexos-logo
+Terminal=false
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-after=panel

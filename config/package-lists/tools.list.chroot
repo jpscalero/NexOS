@@ -43,6 +43,7 @@ python3-full
 python3-pip
 python3-venv
 python3-dev
+pipx
 default-jdk
 golang
 rustc
@@ -62,19 +63,19 @@ strace
 ltrace
 hexedit
 
-## Utilidades de Archivos
+## File Utilities
 tree
 file
 less
 dos2unix
 rename
 
-## Redes y Privacidad
+## Networking & Privacy
 openvpn
 tor
 proxychains4
 
-## Gestión de Archivos y Compresión
+## Archiving & Compression
 p7zip-full
 unzip
 zip
@@ -88,35 +89,33 @@ ffmpeg
 mpv
 imagemagick
 
-## Monitorización del Sistema
+## System Monitoring
 btop
 iotop
 lsof
-strace
 sysstat
 ioping
 fio
 stress-ng
 
-## Terminal Extras & Fun
+## Terminal Extras
 fastfetch
 cowsay
 lolcat
 figlet
 toilet
 
-## System Info
+## System Information
 pciutils
 usbutils
 dmidecode
 smartmontools
 inxi
 
-## Flatpak Support
+## Flatpak Support (the Discover backend lives in desktop.list)
 flatpak
-plasma-discover-backend-flatpak
 
-## Varios
+## Misc
 man-db
 info
 locales
@@ -125,4 +124,3 @@ keyboard-configuration
 ca-certificates
 apt-transport-https
 gnupg
-gnupg2

@@ -1,13 +1,12 @@
 #!/bin/bash
 # ============================================================
 #  NexOS — Build Script
-#  Orchestrates ISO creation using live-build.
-#  Configuration delegated to auto/config (Kali-style).
+#  Builds the ISO with live-build. Configuration lives in auto/config.
+#  Requires Debian 12/13 (or the debian:trixie container) and root.
 # ============================================================
 
-set -e
+set -euo pipefail
 
-# Colors
 BOLD='\033[1m'
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -32,70 +31,74 @@ error() { echo -e "${RED}[ERROR]${NC} $1"; exit 1; }
 
 banner
 
-# Root check
-if [ "$EUID" -ne 0 ]; then
-    error "Por favor, ejecuta como root (usa sudo)."
+if [ "${EUID}" -ne 0 ]; then
+    error "Ejecuta el script como root (sudo ./build_nexos.sh)."
 fi
 
-# Non-interactive mode
 export DEBIAN_FRONTEND=noninteractive
+cd "$(dirname "$0")"
 
-# 1. Install build dependencies
+# 1. Build dependencies
 log "Asegurando dependencias de compilación..."
 apt-get update -qq
 apt-get install -y -qq \
     live-build debootstrap curl \
-    isolinux syslinux-common syslinux-efi \
+    isolinux syslinux-common syslinux-efi syslinux-utils \
+    grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed \
+    mtools dosfstools \
     xorriso dos2unix \
     plymouth plymouth-themes \
     squashfs-tools coreutils sudo
 
-# 2. Normalize line endings (critical when building from Windows clones)
+# 2. Normalize line endings (repository may be cloned from Windows)
 log "Normalizando finales de línea..."
-find . -type f \( -name "*.sh" -o -name "*.chroot" -o -name "*.conf" -o -name "*.toml" \) -exec dos2unix {} + 2>/dev/null || true
+find . -type f \( -name "*.sh" -o -name "*.chroot" -o -name "auto/*" \) -exec dos2unix {} + 2>/dev/null || true
 find ./auto -type f -exec dos2unix {} + 2>/dev/null || true
+find ./config/includes.binary -type f \( -name "*.cfg" \) -exec dos2unix {} + 2>/dev/null || true
 
-# 3. Ensure auto scripts and hooks are executable
-chmod +x auto/config auto/build auto/clean 2>/dev/null || true
-chmod +x config/hooks/live/*.chroot 2>/dev/null || true
-find config/includes.chroot -type f -name "*.sh" -exec chmod +x {} + 2>/dev/null || true
+# 3. Permissions
+chmod +x auto/config auto/build auto/clean
+chmod +x config/hooks/live/*.chroot
+find config/includes.chroot -type f \( -name "*.sh" \) -exec chmod +x {} + 2>/dev/null || true
 
-# 4. Clean previous build
+# 4. Integrity check (fails fast instead of after 30 minutes)
+log "Verificando la integridad del repositorio..."
+./verify_integrity.sh
+
+# 5. Clean previous build
 log "Limpiando estado de compilación anterior..."
 lb clean --all 2>/dev/null || true
 
-# 5. Run lb config via auto/config
-log "Configurando live-build (vía auto/config)..."
+# 6. Configure and build
+log "Configurando live-build (auto/config)..."
 lb config
 
-# 6. Build
-log "Iniciando el proceso de compilación. Esto puede tardar 30-60 minutos..."
+log "Iniciando la compilación. Esto puede tardar 30-60 minutos..."
 lb build 2>&1 | tee build.log
 
-# 7. Find and rename generated ISO
-GENERATED_ISO=$(ls *.iso 2>/dev/null | head -n 1)
+# 7. Rename the ISO and write checksums
+GENERATED_ISO=$(find . -maxdepth 1 -name "*.iso" -printf "%f\n" 2>/dev/null | head -n 1 || true)
 
-if [ -n "$GENERATED_ISO" ]; then
-    FINAL_NAME="nexos-v1-amd64.iso"
-    if [ "$GENERATED_ISO" != "$FINAL_NAME" ]; then
-        mv "$GENERATED_ISO" "$FINAL_NAME"
-    fi
-
-    # Generate checksums
-    log "Generando checksums..."
-    sha256sum "$FINAL_NAME" > "${FINAL_NAME}.sha256"
-    md5sum "$FINAL_NAME" > "${FINAL_NAME}.md5"
-
-    ISO_SIZE=$(du -h "$FINAL_NAME" | cut -f1)
-
-    echo ""
-    echo -e "${GREEN}╔══════════════════════════════════════════╗${NC}"
-    echo -e "${GREEN}║  ✅  ISO GENERADA CON ÉXITO              ║${NC}"
-    echo -e "${GREEN}╠══════════════════════════════════════════╣${NC}"
-    echo -e "${GREEN}║  Archivo: ${BOLD}$FINAL_NAME${NC}"
-    echo -e "${GREEN}║  Tamaño:  ${BOLD}$ISO_SIZE${NC}"
-    echo -e "${GREEN}║  SHA256:  $(head -c 16 ${FINAL_NAME}.sha256)...${NC}"
-    echo -e "${GREEN}╚══════════════════════════════════════════╝${NC}"
-else
-    error "La ISO no fue generada. Revisa build.log para errores específicos."
+if [ -z "${GENERATED_ISO}" ]; then
+    error "La ISO no fue generada. Revisa build.log."
 fi
+
+FINAL_NAME="nexos-v1-amd64.iso"
+if [ "${GENERATED_ISO}" != "${FINAL_NAME}" ]; then
+    mv "${GENERATED_ISO}" "${FINAL_NAME}"
+fi
+
+log "Generando checksums..."
+sha256sum "${FINAL_NAME}" > "${FINAL_NAME}.sha256"
+md5sum "${FINAL_NAME}" > "${FINAL_NAME}.md5"
+
+ISO_SIZE=$(du -h "${FINAL_NAME}" | cut -f1)
+
+echo ""
+echo -e "${GREEN}╔══════════════════════════════════════════╗${NC}"
+echo -e "${GREEN}║  ✅  ISO GENERADA CON ÉXITO              ║${NC}"
+echo -e "${GREEN}╠══════════════════════════════════════════╣${NC}"
+echo -e "${GREEN}║  Archivo: ${BOLD}${FINAL_NAME}${NC}"
+echo -e "${GREEN}║  Tamaño:  ${BOLD}${ISO_SIZE}${NC}"
+echo -e "${GREEN}║  SHA256:  $(cut -c1-16 "${FINAL_NAME}.sha256")...${NC}"
+echo -e "${GREEN}╚══════════════════════════════════════════╝${NC}"

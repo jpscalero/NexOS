@@ -1,0 +1,15 @@
+[Unit]
+Description=NexOS live session setup (autologin, ownership)
+DefaultDependencies=no
+ConditionPathExists=/run/live
+After=live-config.service systemd-user-sessions.service
+Before=lightdm.service
+Wants=live-config.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nexos-live-session.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

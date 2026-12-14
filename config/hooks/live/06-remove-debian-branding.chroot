@@ -1,57 +1,35 @@
 #!/bin/bash
-# Hook de Eliminación de Marca Debian en NexOS
-# Este script elimina agresivamente los restos visuales de Debian 13.
-
+# ============================================================
+#  NexOS — Remove Debian visual branding
+#  desktop-base is NOT purged: other packages may depend on it and
+#  a broken dependency breaks every later apt command. Its artwork
+#  is simply replaced by the NexOS branding.
+# ============================================================
 set -e
 
-echo "Eliminando marca de Debian 13..."
+echo "[NexOS] Eliminando la marca visual de Debian..."
 
-# 1. Desinstalar desktop-base (contiene fondos de pantalla y symlinks de temas de Debian)
-if dpkg -l desktop-base 2>/dev/null | grep -q "^ii"; then
-    echo "Desinstalando desktop-base..."
-    apt-get remove --purge -y desktop-base 2>/dev/null || true
-    apt-get autoremove -y 2>/dev/null || true
-fi
+# Debian logos and wallpapers inside desktop-base and elsewere
+rm -f /usr/share/pixmaps/debian-logo.png /usr/share/pixmaps/debian*.png 2>/dev/null || true
+rm -f /usr/share/desktop-base/debian-logos.svg 2>/dev/null || true
 
-# 2. Limpiar temas SDDM residuales de Debian
-for theme in debian-plasma maya elarun; do
-    rm -rf "/usr/share/sddm/themes/$theme"
+# Debian wallpapers (the NexOS wallpaper is used instead)
+for dir in /usr/share/wallpapers /usr/share/images; do
+    [ -d "${dir}" ] || continue
+    find "${dir}" -maxdepth 2 -iname "*debian*" -exec rm -rf {} + 2>/dev/null || true
 done
 
-# 3. Limpiar fondos de pantalla de Debian
-for dir in /usr/share/wallpapers /usr/share/images /usr/share/backgrounds; do
-    if [ -d "$dir" ]; then
-        find "$dir" -iname "*debian*" -exec rm -rf {} + 2>/dev/null || true
-    fi
-done
-
-# 4. Eliminar logos de Debian
-rm -f /usr/share/pixmaps/debian-logo.png 2>/dev/null || true
-rm -f /usr/share/pixmaps/debian*.png 2>/dev/null || true
-
-# 5. Establecer NexOS como tema Plymouth por defecto
+# Plymouth: the NexOS theme replaces the Debian ones
 if [ -d /usr/share/plymouth/themes/nexos ]; then
-    echo "Estableciendo tema Plymouth de NexOS..."
-    # Instalar la alternativa
-    update-alternatives --install \
-        /usr/share/plymouth/themes/default.plymouth \
-        default.plymouth \
-        /usr/share/plymouth/themes/nexos/nexos.plymouth 200 2>/dev/null || true
-    # Establecer como activa
-    update-alternatives --set default.plymouth \
-        /usr/share/plymouth/themes/nexos/nexos.plymouth 2>/dev/null || true
-    # También intentar con el comando plymouth
     if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-        plymouth-set-default-theme nexos 2>/dev/null || true
+        plymouth-set-default-theme nexos >/dev/null 2>&1 || true
     fi
+    for theme in /usr/share/plymouth/themes/debian* /usr/share/plymouth/themes/joy; do
+        [ -d "${theme}" ] && rm -rf "${theme}"
+    done
 fi
 
-# 6. Eliminar temas plymouth de Debian
-for theme in /usr/share/plymouth/themes/debian*; do
-    [ -d "$theme" ] && rm -rf "$theme"
-done
-for theme in /usr/share/plymouth/themes/joy; do
-    [ -d "$theme" ] && rm -rf "$theme"
-done
+# Any SDDM leftovers from another image flavour
+rm -rf /etc/sddm.conf.d /usr/share/sddm/themes/debian* 2>/dev/null || true
 
-echo "Eliminación de marca Debian completada."
+echo "[NexOS] Marca de Debian eliminada."

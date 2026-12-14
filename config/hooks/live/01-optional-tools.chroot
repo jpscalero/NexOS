@@ -1,0 +1,50 @@
+#!/bin/bash
+# ============================================================
+#  NexOS — Wordlists and optional tools scaffold
+#  Metasploit, Ghidra, seclists, wpscan, sqlmap plugins and other
+#  Kali-only tools are NOT packaged in Debian 13. Installing them
+#  from third-party repositories during the build used to break the
+#  ISO. They are now installed on demand with `sudo nexos-tools`.
+#  This hook only prepares local, offline-safe wordlists.
+# ============================================================
+set -e
+
+echo "[NexOS] Preparando wordlists locales..."
+
+WL_DIR="/usr/share/wordlists"
+mkdir -p "${WL_DIR}"
+
+# dirb ships directories and wordlists in /usr/share/dirb/wordlists
+if [ -d /usr/share/dirb/wordlists ]; then
+    for f in /usr/share/dirb/wordlists/*.txt; do
+        [ -f "$f" ] || continue
+        ln -sf "$f" "${WL_DIR}/dirb-$(basename "$f")"
+    done
+fi
+
+# john ships a small password list
+if [ -f /usr/share/john/password.lst ]; then
+    ln -sf /usr/share/john/password.lst "${WL_DIR}/passwords-john.txt"
+fi
+
+cat > "${WL_DIR}/README-NexOS.txt" <<'EOF'
+NexOS wordlists
+===============
+
+These are symlinks to wordlists that already ship with the installed
+tools (dirb, john). They work without network access.
+
+Bigger collections (SecLists, rockyou) are not part of Debian. Install
+them on demand with:
+
+    sudo nexos-tools wordlists
+EOF
+
+chmod 755 "${WL_DIR}"
+
+# On-demand installer for tools that Debian does not package
+if [ -f /usr/local/bin/nexos-tools ]; then
+    chmod 755 /usr/local/bin/nexos-tools
+fi
+
+echo "[NexOS] Wordlists listas en ${WL_DIR}."

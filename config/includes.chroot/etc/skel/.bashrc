@@ -15,7 +15,7 @@ show_banner() {
 # Ejecutar banner y fastfetch si es interactivo
 if [[ $- == *i* ]]; then
     show_banner
-    command -v fastfetch &>/dev/null && fastfetch --logo small
+    command -v fastfetch &>/dev/null && fastfetch
 fi
 
 # 2. Prompt Profesional (PS1)

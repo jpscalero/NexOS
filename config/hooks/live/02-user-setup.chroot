@@ -10,7 +10,7 @@ echo "Preparando entorno de usuario NexOS..."
 
 # 1. Crear grupos del sistema requeridos (si no existen)
 # Estos grupos deben existir antes de que live-config intente añadir el usuario a ellos.
-for group in wireshark bluetooth netdev; do
+for group in wireshark bluetooth netdev docker vboxusers; do
     if ! getent group "$group" > /dev/null 2>&1; then
         echo "Creando grupo del sistema: $group"
         groupadd -r "$group"

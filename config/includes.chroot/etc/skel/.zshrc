@@ -72,5 +72,5 @@ export FZF_DEFAULT_OPTS='
 
 # ── Welcome ───────────────────────────────────────────────
 if command -v fastfetch &>/dev/null; then
-    fastfetch --logo small
+    fastfetch
 fi
