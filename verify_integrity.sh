@@ -42,6 +42,7 @@ echo ""
 echo "--- Scripts principales ---"
 check_exec "build_nexos.sh"
 check_exec "verify_integrity.sh"
+check_exec "scripts/check_iso.sh"
 
 echo ""
 echo "--- Scripts de live-build (auto/) ---"
@@ -93,7 +94,8 @@ if [ -d .git ]; then
         config/includes.chroot/usr/local/bin/nexos-tools \
         config/includes.chroot/usr/local/bin/nexos-live-session.sh \
         config/includes.chroot/usr/local/sbin/self-destruct.sh \
-        config/hooks/live/07-calamares-config.chroot ; do
+        config/hooks/live/07-calamares-config.chroot \
+        scripts/check_iso.sh ; do
         if git ls-files --error-unmatch "${tracked}" >/dev/null 2>&1; then
             ok "En git: ${tracked}"
         else

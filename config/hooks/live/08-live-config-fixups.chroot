@@ -67,6 +67,11 @@ WantedBy=multi-user.target
 EOF
 
 # ---- Live session unit (autologin before the greeter) ------------------
+# systemd runs the script directly: it must be executable inside the ISO
+if [ -f /usr/local/bin/nexos-live-session.sh ]; then
+    chmod 755 /usr/local/bin/nexos-live-session.sh
+fi
+
 if [ -f /etc/systemd/system/nexos-live-session.service ]; then
     ln -sf /etc/systemd/system/nexos-live-session.service \
            /etc/systemd/system/multi-user.target.wants/nexos-live-session.service

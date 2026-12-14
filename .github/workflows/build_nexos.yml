@@ -53,7 +53,7 @@ jobs:
 
     - name: Dar permisos de ejecución
       run: |
-        chmod +x build_nexos.sh verify_integrity.sh
+        chmod +x build_nexos.sh verify_integrity.sh scripts/check_iso.sh
         chmod +x auto/config auto/build auto/clean
         chmod +x config/hooks/live/*.chroot
         chmod +x config/includes.chroot/opt/nexos/*.sh 2>/dev/null || true
@@ -67,6 +67,12 @@ jobs:
       run: |
         export DEBIAN_FRONTEND=noninteractive
         ./build_nexos.sh
+
+    # Opens the ISO and looks inside the live filesystem. It catches a
+    # missing file (Calamares config, nexos-tools, live session script)
+    # before the ISO is uploaded or attached to a release.
+    - name: Verificar contenido de la ISO
+      run: ./scripts/check_iso.sh nexos-v1-amd64.iso
 
     - name: Subir artifact ISO
       uses: actions/upload-artifact@v4
