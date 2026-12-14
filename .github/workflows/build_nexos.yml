@@ -16,29 +16,43 @@ jobs:
       options: --privileged
     permissions:
       contents: write
+    env:
+      DEBIAN_FRONTEND: noninteractive
 
     steps:
     - name: Descargar código
       uses: actions/checkout@v4
 
-    - name: Preparar entorno de compilación
-      run: |
-        apt-get update
-        apt-get install -y \
-          live-build debootstrap curl dos2unix sudo \
-          plymouth plymouth-themes \
-          isolinux syslinux-common syslinux-efi syslinux-utils \
-          grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed \
-          mtools dosfstools \
-          xorriso squashfs-tools coreutils
+    # Each apt group is its own step: if one fails, the step name shows
+    # exactly which packages fail, instead of one long opaque log.
+    - name: Actualizar índices de apt
+      run: apt-get update
 
-        # Ensure Linux line endings and execution permissions
-        find . -name "*.sh" -exec dos2unix {} +
-        find . -name "*.chroot" -exec dos2unix {} +
-        find . -name "*.cfg" -exec dos2unix {} +
+    - name: Instalar live-build, debootstrap y utilidades
+      run: apt-get install -y live-build debootstrap curl dos2unix sudo coreutils
+
+    - name: Instalar xorriso, squashfs-tools y mtools
+      run: apt-get install -y xorriso squashfs-tools mtools dosfstools
+
+    - name: Instalar arranque BIOS/UEFI (isolinux, GRUB, shim)
+      run: |
+        apt-get install -y \
+          isolinux syslinux-common syslinux-efi syslinux-utils \
+          grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed
+
+    - name: Instalar Plymouth y sus temas
+      run: apt-get install -y plymouth plymouth-themes
+
+    - name: Normalizar finales de línea
+      run: |
+        find . -name "*.sh" ! -path "./.git/*" -exec dos2unix {} +
+        find . -name "*.chroot" ! -path "./.git/*" -exec dos2unix {} +
+        find . -name "*.cfg" ! -path "./.git/*" -exec dos2unix {} +
         find ./auto -type f -exec dos2unix {} + 2>/dev/null || true
         find ./config/includes.binary -type f -exec dos2unix {} + 2>/dev/null || true
 
+    - name: Dar permisos de ejecución
+      run: |
         chmod +x build_nexos.sh verify_integrity.sh
         chmod +x auto/config auto/build auto/clean
         chmod +x config/hooks/live/*.chroot

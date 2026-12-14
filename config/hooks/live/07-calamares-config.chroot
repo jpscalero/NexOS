@@ -21,6 +21,16 @@
 #    * initramfs  keys: kernel, be_unsafe (default: all / false)
 #    * initramfscfg, localecfg, networkcfg, hwclock: no config keys
 #    * services-systemd: only key is "units"
+#    * summary has noconfig: true in module.desc -> no summary.conf
+#    * welcome keys: showSupportUrl / showKnownIssuesUrl /
+#      showReleaseNotesUrl / requirements.requiredStorage / requiredRam /
+#      internetCheckUrl / check / required / geoip / languageIcon
+#    * keyboard keys: xOrgConfFileName / convertedKeymapPath /
+#      writeEtcDefaultKeyboard / useLocale1 / guessLayout / configure.kwin
+#    * locale keys: region / zone / useSystemTimezone / adjustLiveTimezone /
+#      localeGenPath / geoip
+#    * users has NO "userGroup" key (ignored); the shell is set with
+#      user.shell. "nonempty" IS a real passwordRequirements key.
 # ============================================================
 set -e
 
@@ -175,11 +185,14 @@ cat > "${MODULES_DIR}/removeuser.conf" <<'EOF'
 username: nexos
 EOF
 
-# Same keys Debian ships, plus autologin off and bash as shell
+# Keys checked against users.so 3.3.14: userGroup does NOT exist (silently
+# ignored); the shell goes in user.shell. The users group is a system group.
 cat > "${MODULES_DIR}/users.conf" <<'EOF'
 ---
-userGroup:       users
 defaultGroups:
+    - name: users
+      must_exist: true
+      system: true
     - cdrom
     - floppy
     - sudo
@@ -195,7 +208,9 @@ autologinGroup:  autologin
 sudoersGroup:    sudo
 setRootPassword: false
 doAutoLogin: false
-userShell: /bin/bash
+
+user:
+    shell: /bin/bash
 
 passwordRequirements:
     nonempty: true
@@ -204,6 +219,53 @@ passwordRequirements:
     libpwquality:
         - minlen=0
         - minclass=0
+EOF
+
+# welcome: real keys, requirements named as the module expects
+cat > "${MODULES_DIR}/welcome.conf" <<'EOF'
+---
+showSupportUrl:         true
+showKnownIssuesUrl:     true
+showReleaseNotesUrl:    true
+
+requirements:
+    requiredStorage:    15
+    requiredRam:        1.0
+    internetCheckUrl:   https://deb.debian.org
+    check:
+        - storage
+        - ram
+        - power
+        - root
+    required:
+        - storage
+        - ram
+EOF
+
+# locale: without this file the installer starts in America/New_York
+cat > "${MODULES_DIR}/locale.conf" <<'EOF'
+---
+region: Europe
+zone:   Madrid
+useSystemTimezone: false
+adjustLiveTimezone: true
+
+geoip:
+    style:    "none"
+    url:      "https://geoip.kde.org/v1/calamares"
+    selector: ""
+EOF
+
+# keyboard: guesses the layout from the chosen language and writes
+# /etc/default/keyboard in the target (Debian reads that file)
+cat > "${MODULES_DIR}/keyboard.conf" <<'EOF'
+---
+xOrgConfFileName: "/etc/X11/xorg.conf.d/00-keyboard.conf"
+writeEtcDefaultKeyboard: true
+guessLayout: true
+
+configure:
+    kwin: false
 EOF
 
 cat > "${MODULES_DIR}/bootloader.conf" <<'EOF'

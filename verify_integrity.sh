@@ -185,6 +185,58 @@ for key in '^oem-setup:' '^disable-cancel:' '^disable-cancel-during-exec:' '^qui
     fi
 done
 
+# welcome / keyboard / locale / users keys checked against the real
+# calamares 3.3.14 modules (welcome.so, keyboard.so, locale.so, users.so).
+if grep -q '^requirements:' config/hooks/live/07-calamares-config.chroot; then
+    ok "Calamares: welcome.conf comprueba los requisitos de instalación."
+else
+    bad "Calamares: falta welcome.conf (la página de bienvenida no comprobaría nada)."
+fi
+
+for key in '^showSupportUrl:' '^showKnownIssuesUrl:' '^showReleaseNotesUrl:' \
+           '^    requiredStorage:' '^    requiredRam:' '^    internetCheckUrl:' \
+           '^    check:' '^    required:'; do
+    if grep -q "${key}" config/hooks/live/07-calamares-config.chroot; then
+        ok "welcome.conf: ${key}"
+    else
+        bad "welcome.conf: falta la clave ${key}."
+    fi
+done
+
+for key in '^region:' '^zone:' '^useSystemTimezone:' '^adjustLiveTimezone:'; do
+    if grep -q "${key}" config/hooks/live/07-calamares-config.chroot; then
+        ok "locale.conf: ${key}"
+    else
+        bad "locale.conf: falta la clave ${key}."
+    fi
+done
+
+for key in '^xOrgConfFileName:' '^writeEtcDefaultKeyboard:' '^guessLayout:' '^    kwin:'; do
+    if grep -q "${key}" config/hooks/live/07-calamares-config.chroot; then
+        ok "keyboard.conf: ${key}"
+    else
+        bad "keyboard.conf: falta la clave ${key}."
+    fi
+done
+
+if grep -q '^userGroup:' config/hooks/live/07-calamares-config.chroot; then
+    bad "users.conf: 'userGroup' no existe en el módulo users 3.3.14 (se ignora)."
+else
+    ok "users.conf: sin la clave inexistente userGroup."
+fi
+
+if grep -A1 '^user:' config/hooks/live/07-calamares-config.chroot | grep -q 'shell: /bin/bash'; then
+    ok "users.conf: el shell se define con user.shell."
+else
+    bad "users.conf: falta user.shell (el usuario podría quedar con otro shell)."
+fi
+
+if grep -q '^    nonempty: true' config/hooks/live/07-calamares-config.chroot; then
+    ok "users.conf: passwordRequirements.nonempty es una clave real."
+else
+    bad "users.conf: falta passwordRequirements.nonempty."
+fi
+
 if grep -q "blockslide" config/hooks/live/07-calamares-config.chroot 2>/dev/null; then
     bad "Calamares: clave inventada en la configuración."
 else

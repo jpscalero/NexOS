@@ -28,7 +28,10 @@ Todos los cambios notables en este proyecto serán documentados en este archivo 
 - **Contraseña**: `user-password=nexos` no existe en live-config 11 (la clave del usuario live la fija live-config y es `live`). Quitado de `auto/config`, GRUB e ISOLINUX; la documentación ya dice la verdad.
 - **Secure Boot**: la ISO arranca con Secure Boot activado (`--uefi-secure-boot enable`, `shim-signed`, `grub-efi-amd64-signed`).
 - **Usuario live**: `user-setup` se instala explícitamente (live-config lo necesita para crear el usuario) y el hook 02 crea los grupos `docker` y `vboxusers` antes de que live-config añada el usuario.
-- **Verificación**: `verify_integrity.sh` comprueba las rutas reales, los permisos de los hooks y la sintaxis de todos los scripts.
+- **Instalador (páginas de vista)**: auditados `welcome`, `summary`, `keyboard`, `locale` y `users` contra los módulos reales de `calamares 3.3.14-1`. Añadidos `welcome.conf` (requisitos de disco, RAM y root), `locale.conf` (región/zona y GeoIP desactivado) y `keyboard.conf` (escritura de `/etc/default/keyboard`). `summary` no necesita `summary.conf` (`noconfig: true` en su `module.desc`).
+- **Instalador (usuarios)**: eliminada la clave `userGroup`, que **no existe** en el módulo `users` 3.3.14 y se ignoraba en silencio; el shell ahora se define con `user.shell` y el grupo `users` se declara en `defaultGroups`. `passwordRequirements.nonempty` sí es una clave real y se conserva.
+- **CI**: el paso de instalación de dependencias se divide en varios pasos con nombre, para que un fallo de `apt` indique qué grupo de paquetes lo causa.
+- **Verificación**: `verify_integrity.sh` comprueba las rutas reales, los permisos de los hooks, la sintaxis de todos los scripts y las claves nuevas de `welcome`, `locale`, `keyboard` y `users`.
 - **CI**: la GitHub Action instala `grub-efi-amd64-bin`, `mtools` y `dosfstools`.
 
 ### Verificado contra los paquetes reales
@@ -38,6 +41,10 @@ Comprobado leyendo `calamares 3.3.14-1`, `calamares-settings-debian 13.0.13-1`,
 - **`branding.desc`**: las claves de estilo son `SidebarBackground`, `SidebarText`, `SidebarTextCurrent` y `SidebarBackgroundCurrent`. Las que había (`sidebarTextSelect`…) no existen. Añadido `slideshowAPI: 2`, `sidebar: widget` y `navigation: widget`.
 - **`bootloader.conf`**: `bootloader.schema.yaml` usa `additionalProperties: false`; las seis claves escritas están en el esquema.
 - **`displaymanager.conf`**: el enum solo acepta `slim|sddm|lightdm|gdm|mdm|lxdm|greetd`; `lightdm` es válido.
+- **`users.conf`**: las claves reales son `defaultGroups`, `autologinGroup`, `sudoersGroup`, `setRootPassword`, `doReusePassword`, `doAutoLogin`, `passwordRequirements` (`nonempty`, `minLength`, `maxLength`, `libpwquality`), `allowWeakPasswords`, `user.shell`, `hostname` y `presets`. **No existe `userGroup`.**
+- **`welcome.conf`**: `showSupportUrl`, `showKnownIssuesUrl`, `showReleaseNotesUrl`, `requirements.requiredStorage`, `requiredRam`, `internetCheckUrl`, `check` (`storage`, `ram`, `power`, `root`) y `required`.
+- **`locale.conf`**: `region`, `zone`, `useSystemTimezone`, `adjustLiveTimezone`, `localeGenPath` y `geoip`.
+- **`keyboard.conf`**: `xOrgConfFileName`, `convertedKeymapPath`, `writeEtcDefaultKeyboard`, `useLocale1`, `guessLayout` y `configure.kwin`.
 - **`unpackfs.conf`**: idéntico al archivo de Debian.
 - **`mount.conf`**: el módulo lee `extraMounts`; sin ese archivo no se montan `/proc`, `/sys`, `/dev` ni `/run` dentro del sistema destino, y los trabajos en chroot (usuarios, locale, `grub-install`) fallan. Ahora se copia la lista real de Debian más `mountOptions` (con `options`, `ssdOptions` y `hddOptions`).
 - **`fstab.conf`**: el esquema exige `tmpOptions`; se añade junto a `crypttabOptions`.
