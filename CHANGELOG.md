@@ -11,6 +11,7 @@ Todos los cambios notables en este proyecto serán documentados en este archivo 
 - **Build**: creado `usr/local/sbin/self-destruct.sh`, que faltaba y hacía fallar el hook 05.
 - **Build**: `auto/build` ya no oculta el código de error de `lb build`.
 - **Instalador**: Calamares recibe `unpackfs.conf` con la ruta real del squashfs, además de `users`, `bootloader`, `partition`, `displaymanager` y `removeuser`. Antes la instalación producía un sistema inutilizable.
+- **Instalador**: añadidos `mount.conf`, `fstab.conf`, `machineid.conf`, `grubcfg.conf`, `initramfs.conf`, `services-systemd.conf` y `plymouthcfg.conf`. Faltaban `mount.conf` (sin él no se monta `/proc` en el destino y falla `grub-install`), `fstab.conf` (`tmpOptions` es obligatorio en el esquema) y `machineid.conf` (sus valores por defecto son `false`: el sistema instalado repetía el `machine-id` del live).
 - **Instalador**: la ISO incluye lo que el instalador ejecuta (`squashfs-tools`, `grub-pc-bin`, `grub-efi-amd64-bin`, `efibootmgr`, `os-prober`, `lvm2`) y un agente polkit (`mate-polkit`). Sin ellos, el paso del gestor de arranque fallaba y `pkexec` no pedía contraseña.
 - **GRUB**: añadido `search --set=root --file /live/vmlinuz` para arrancar desde USB.
 - **Hardening**: `su` se limita al grupo `sudo` (antes usaba `wheel`, inexistente en Debian); eliminadas las líneas de `/proc` y `/tmp` que se añadían a `/etc/fstab` y rompían el arranque.
@@ -38,6 +39,14 @@ Comprobado leyendo `calamares 3.3.14-1`, `calamares-settings-debian 13.0.13-1`,
 - **`bootloader.conf`**: `bootloader.schema.yaml` usa `additionalProperties: false`; las seis claves escritas están en el esquema.
 - **`displaymanager.conf`**: el enum solo acepta `slim|sddm|lightdm|gdm|mdm|lxdm|greetd`; `lightdm` es válido.
 - **`unpackfs.conf`**: idéntico al archivo de Debian.
+- **`mount.conf`**: el módulo lee `extraMounts`; sin ese archivo no se montan `/proc`, `/sys`, `/dev` ni `/run` dentro del sistema destino, y los trabajos en chroot (usuarios, locale, `grub-install`) fallan. Ahora se copia la lista real de Debian más `mountOptions` (con `options`, `ssdOptions` y `hddOptions`).
+- **`fstab.conf`**: el esquema exige `tmpOptions`; se añade junto a `crypttabOptions`.
+- **`machineid.conf`**: todos los valores por defecto del módulo son `false`. Sin este archivo el sistema instalado conservaba el `/etc/machine-id` del live. Se escribe con `systemd`, `dbus`, `dbus-symlink`, `entropy-copy` y `entropy-files`.
+- **`grubcfg.conf`**: claves reales `overwrite`, `keep_distributor`, `prefer_grub_d`, `kernel_params`, `defaults`, `always_use_defaults`.
+- **`initramfs.conf`**: el módulo solo lee `kernel` y `be_unsafe`.
+- **`services-systemd.conf`**: la única clave es `units` (con `name`, `action`, `mandatory`).
+- **Sin claves**: `initramfscfg`, `localecfg`, `networkcfg` y `hwclock` no leen ninguna clave de configuración (leen `globalstorage` o ejecutan comandos fijos).
+- **`settings.conf`**: claves confirmadas en `Settings.cpp` de 3.3.14: `modules-search`, `instances`, `sequence`, `branding`, `prompt-install`, `dont-chroot`, `oem-setup`, `disable-cancel`, `disable-cancel-during-exec`, `hide-back-and-next-during-exec` y `quit-at-end`. El formato `instances: [{id, module, config}]` y la referencia `removeuser@removeuser` son válidos.
 - **`users.conf`**: copiado de Debian 13 y añadidas `doAutoLogin` y `userShell`.
 - **`partition.conf`**: todas las claves existen en el módulo; las elecciones iniciales pasan a `none` (valor por defecto documentado).
 - **`settings.conf`**: añadidos `oem-setup`, `disable-cancel`, `disable-cancel-during-exec` y `quit-at-end`, que Calamares avisa si faltan.

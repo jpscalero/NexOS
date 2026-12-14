@@ -156,6 +156,35 @@ else
     bad "Calamares: removeuser.conf no usa la clave username (el usuario live no se borraría)."
 fi
 
+# Checked against the real modules of calamares 3.3.14-1.
+if grep -q 'mountPoint: /proc' config/hooks/live/07-calamares-config.chroot; then
+    ok "Calamares: mount.conf monta /proc y /sys en el destino."
+else
+    bad "Calamares: falta mount.conf con extraMounts (los trabajos en chroot fallarían)."
+fi
+
+if grep -q '^tmpOptions:' config/hooks/live/07-calamares-config.chroot; then
+    ok "Calamares: fstab.conf trae la clave obligatoria tmpOptions."
+else
+    bad "Calamares: fstab.conf sin tmpOptions (clave obligatoria del esquema)."
+fi
+
+if grep -q '^systemd: true' config/hooks/live/07-calamares-config.chroot; then
+    ok "Calamares: machineid.conf regenera /etc/machine-id."
+else
+    bad "Calamares: machineid.conf sin systemd: true (el sistema instalado conservaría el machine-id del live)."
+fi
+
+for key in '^oem-setup:' '^disable-cancel:' '^disable-cancel-during-exec:' '^quit-at-end:' \
+           '^instances:' '^sequence:' '^branding:' '^prompt-install:' '^dont-chroot:' \
+           '^modules-search:'; do
+    if grep -q "${key}" config/hooks/live/07-calamares-config.chroot; then
+        ok "settings.conf: ${key}"
+    else
+        bad "settings.conf: falta la clave ${key}."
+    fi
+done
+
 if grep -q "blockslide" config/hooks/live/07-calamares-config.chroot 2>/dev/null; then
     bad "Calamares: clave inventada en la configuración."
 else

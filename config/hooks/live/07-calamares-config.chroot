@@ -10,6 +10,17 @@
 #    * displaymanager enum only accepts slim|sddm|lightdm|gdm|mdm|lxdm|greetd
 #    * branding style keys are SidebarBackground / SidebarText /
 #      SidebarTextCurrent / SidebarBackgroundCurrent
+#  Modules checked against their real code or schema:
+#    * mount      needs "extraMounts" or /proc, /sys and /dev never
+#                 get mounted in the target (chroot jobs fail)
+#    * fstab      schema REQUIRES "tmpOptions"; reads "crypttabOptions"
+#    * machineid   defaults are ALL false: without this file the
+#                 installed system keeps the live machine-id
+#    * grubcfg    keys: overwrite, keep_distributor, prefer_grub_d,
+#                 kernel_params, defaults, always_use_defaults
+#    * initramfs  keys: kernel, be_unsafe (default: all / false)
+#    * initramfscfg, localecfg, networkcfg, hwclock: no config keys
+#    * services-systemd: only key is "units"
 # ============================================================
 set -e
 
@@ -210,6 +221,102 @@ cat > "${MODULES_DIR}/displaymanager.conf" <<'EOF'
 displaymanagers:
   - lightdm
 basicSetup: false
+EOF
+
+# mount.conf: WITH OUT extraMounts the target gets no /proc, /sys, /dev
+# or /run, and every chroot job (users, localecfg, grub-install) fails.
+cat > "${MODULES_DIR}/mount.conf" <<'EOF'
+---
+extraMounts:
+    - device: proc
+      fs: proc
+      mountPoint: /proc
+    - device: sys
+      fs: sysfs
+      mountPoint: /sys
+    - device: /dev
+      mountPoint: /dev
+      options: [ bind ]
+    - device: tmpfs
+      fs: tmpfs
+      mountPoint: /run
+    - device: /run/udev
+      mountPoint: /run/udev
+      options: [ bind ]
+    - device: efivarfs
+      fs: efivarfs
+      mountPoint: /sys/firmware/efi/efivars
+      efi: true
+    - device: /dev/pts
+      mountPoint: /dev/pts
+      options: [ bind ]
+
+# Used by mount for the live mount AND copied to fstab by the fstab module
+mountOptions:
+    - filesystem: default
+      options: [ defaults, noatime ]
+    - filesystem: efi
+      options: [ defaults, umask=0077 ]
+    - filesystem: vfat
+      options: [ defaults, umask=0077 ]
+    - filesystem: ext4
+      options: [ defaults, noatime ]
+      ssdOptions: [ discard ]
+    - filesystem: xfs
+      options: [ defaults, noatime ]
+      ssdOptions: [ discard ]
+    - filesystem: btrfs
+      options: [ defaults, noatime ]
+      ssdOptions: [ discard ]
+    - filesystem: swap
+      options: [ defaults ]
+    - filesystem: linuxswap
+      options: [ defaults ]
+EOF
+
+# fstab.conf: the schema REQUIRES tmpOptions
+cat > "${MODULES_DIR}/fstab.conf" <<'EOF'
+---
+crypttabOptions: luks,discard
+tmpOptions:
+    default:
+        tmpfs: true
+        options: "defaults,noatime,mode=1777"
+    ssd:
+        tmpfs: true
+        options: "defaults,noatime,mode=1777"
+EOF
+
+# machineid.conf: every default is false, so the keys must be explicit
+cat > "${MODULES_DIR}/machineid.conf" <<'EOF'
+---
+systemd: true
+dbus: true
+dbus-symlink: true
+entropy-copy: true
+entropy-files:
+    - /var/lib/systemd/random-seed
+EOF
+
+cat > "${MODULES_DIR}/grubcfg.conf" <<'EOF'
+---
+overwrite: false
+keep_distributor: false
+prefer_grub_d: false
+kernel_params: [ quiet ]
+EOF
+
+# initramfs.conf: real keys are "kernel" and "be_unsafe"
+cat > "${MODULES_DIR}/initramfs.conf" <<'EOF'
+---
+kernel: all
+be_unsafe: false
+EOF
+
+# services-systemd.conf: the only key is "units" (name/action/mandatory)
+cat > "${MODULES_DIR}/services-systemd.conf" <<'EOF'
+---
+units: []
 EOF
 
 cat > "${MODULES_DIR}/partition.conf" <<'EOF'
