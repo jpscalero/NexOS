@@ -30,6 +30,21 @@ Todos los cambios notables en este proyecto serán documentados en este archivo 
 - **Verificación**: `verify_integrity.sh` comprueba las rutas reales, los permisos de los hooks y la sintaxis de todos los scripts.
 - **CI**: la GitHub Action instala `grub-efi-amd64-bin`, `mtools` y `dosfstools`.
 
+### Verificado contra los paquetes reales
+Comprobado leyendo `calamares 3.3.14-1`, `calamares-settings-debian 13.0.13-1`,
+`lightdm 1.32.0-6+b2` y `lightdm-gtk-greeter 2.0.9-1` de Debian 13:
+- **`removeuser` lee la clave `username`** (un solo nombre), no una lista `users`. Con la lista, el usuario `nexos` **no se borraba** del sistema instalado y quedaba una cuenta con sudo y contraseña `live`.
+- **`branding.desc`**: las claves de estilo son `SidebarBackground`, `SidebarText`, `SidebarTextCurrent` y `SidebarBackgroundCurrent`. Las que había (`sidebarTextSelect`…) no existen. Añadido `slideshowAPI: 2`, `sidebar: widget` y `navigation: widget`.
+- **`bootloader.conf`**: `bootloader.schema.yaml` usa `additionalProperties: false`; las seis claves escritas están en el esquema.
+- **`displaymanager.conf`**: el enum solo acepta `slim|sddm|lightdm|gdm|mdm|lxdm|greetd`; `lightdm` es válido.
+- **`unpackfs.conf`**: idéntico al archivo de Debian.
+- **`users.conf`**: copiado de Debian 13 y añadidas `doAutoLogin` y `userShell`.
+- **`partition.conf`**: todas las claves existen en el módulo; las elecciones iniciales pasan a `none` (valor por defecto documentado).
+- **`settings.conf`**: añadidos `oem-setup`, `disable-cancel`, `disable-cancel-during-exec` y `quit-at-end`, que Calamares avisa si faltan.
+- **Instalación más completa**: pasos `plymouthcfg` (`plymouth_theme: nexos`), `initramfscfg` e `initramfs`, para que el sistema instalado conserve el splash NexOS y su propio initramfs.
+- **LightDM**: `lightdm-autologin` de Debian ya permite entrar sin contraseña a cualquier usuario que no sea root, así que sobra el grupo `nopasswdlogin` que había inventado. Quitado.
+- **Greeter**: `logo` no es una opción de `lightdm-gtk-greeter`; `xft-hintstyle` solo acepta `none|slight|medium|hintfull` y `position` necesita dos valores. Corregido y renombrado a `90-nexos.conf` para que gane a `01_debian.conf`.
+
 ### Añadido
 - `nexos-tools`: instalador a demanda de Metasploit, Ghidra, SecLists, rockyou, wpscan, theHarvester, enum4linux-ng y volatility3.
 - Wordlists locales en `/usr/share/wordlists` (dirb + john), sin conexión.

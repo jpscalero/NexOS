@@ -70,7 +70,7 @@ fi
 echo ""
 echo "--- Escritorio XFCE ---"
 check_file "config/includes.chroot/etc/lightdm/lightdm.conf.d/nexos.conf"
-check_file "config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/nexos.conf"
+check_file "config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/90-nexos.conf"
 check_file "config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
 check_file "config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
 check_file "config/includes.chroot/etc/xdg/autostart/nexos-wallpaper.desktop"
@@ -147,6 +147,26 @@ for pkg in squashfs-tools grub-pc-bin grub-efi-amd64-bin efibootmgr os-prober ca
         bad "Falta ${pkg} en desktop.list.chroot (el instalador no funcionaría)."
     fi
 done
+
+# Calamares keys verified against calamares 3.3.14-1: removeuser reads a
+# single "username" and plymouthcfg reads "plymouth_theme".
+if grep -q "^username: nexos" config/hooks/live/07-calamares-config.chroot; then
+    ok "Calamares: removeuser usa la clave username."
+else
+    bad "Calamares: removeuser.conf no usa la clave username (el usuario live no se borraría)."
+fi
+
+if grep -q "blockslide" config/hooks/live/07-calamares-config.chroot 2>/dev/null; then
+    bad "Calamares: clave inventada en la configuración."
+else
+    ok "Calamares: sin claves inventadas."
+fi
+
+if grep -q "^logo=" config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/90-nexos.conf; then
+    bad "LightDM: la clave 'logo' no existe en lightdm-gtk-greeter."
+else
+    ok "LightDM: solo claves reales del greeter."
+fi
 
 if file config/includes.chroot/etc/ssh/nexos-banner 2>/dev/null | grep -qi "UTF-16"; then
     bad "El banner SSH está en UTF-16 (debe ser texto ASCII/UTF-8)."
