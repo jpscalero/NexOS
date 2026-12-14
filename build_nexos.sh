@@ -50,11 +50,14 @@ apt-get install -y -qq \
     plymouth plymouth-themes \
     squashfs-tools coreutils sudo
 
-# 2. Normalize line endings (repository may be cloned from Windows)
+# 2. Normalize line endings. A CRLF hook, unit, GRUB config or plymouth
+#    script breaks the boot, so every text file under auto/, config/ and
+#    scripts/ is converted (binaries are skipped).
 log "Normalizando finales de línea..."
-find . -type f \( -name "*.sh" -o -name "*.chroot" -o -name "auto/*" \) -exec dos2unix {} + 2>/dev/null || true
-find ./auto -type f -exec dos2unix {} + 2>/dev/null || true
-find ./config/includes.binary -type f \( -name "*.cfg" \) -exec dos2unix {} + 2>/dev/null || true
+find ./auto ./config ./scripts -type f \
+    ! -name "*.png" ! -name "*.jpg" ! -name "*.jpeg" ! -name "*.gif" ! -name "*.ico" \
+    -exec dos2unix {} + 2>/dev/null || true
+find . -maxdepth 1 -type f \( -name "*.sh" \) -exec dos2unix {} + 2>/dev/null || true
 
 # 3. Permissions
 chmod +x auto/config auto/build auto/clean

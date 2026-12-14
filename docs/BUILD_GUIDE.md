@@ -69,6 +69,9 @@ activado (`--uefi-secure-boot enable`, con `shim-signed` y
 `grub-efi-amd64-signed`). El live entra con autologin; la contraseña del
 usuario `nexos` es `live`.
 
+Cuidado: el **sistema instalado** arranca con Secure Boot desactivado, porque
+Calamares instala GRUB sin firmar. Para la ISO del live no hay problema.
+
 ## Tamaño de la ISO
 
 La ISO incluye KDE Plasma 6, LibreOffice, las herramientas de seguridad y los

@@ -1,0 +1,12 @@
+# NexOS is built on Linux. Keep LF in the repository even when the
+# working copy is edited on Windows.
+* text=auto eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.iso binary
