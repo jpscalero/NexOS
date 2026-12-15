@@ -85,14 +85,22 @@ jobs:
         if-no-files-found: error
         retention-days: 7
 
+    # GitHub rejects release assets of 2 GiB or more and the ISO is about
+    # 3.9 GiB, so the release gets the ISO in parts under that limit.
+    - name: Preparar archivos del release
+      if: startsWith(github.ref, 'refs/tags/v')
+      run: |
+        mkdir -p release
+        split -b 1900M -d -a 2 nexos-v1-amd64.iso release/nexos-v1-amd64.iso.part-
+        cp nexos-v1-amd64.iso.sha256 nexos-v1-amd64.iso.md5 release/
+        rm -f nexos-v1-amd64.iso
+        ls -lh release/
+
     - name: Crear release en GitHub
       if: startsWith(github.ref, 'refs/tags/v')
       uses: softprops/action-gh-release@v2
       with:
-        files: |
-          nexos-v1-amd64.iso
-          nexos-v1-amd64.iso.sha256
-          nexos-v1-amd64.iso.md5
+        files: release/*
         name: NexOS Versión ${{ github.ref_name }}
         body: |
           ## NexOS ${{ github.ref_name }} — Vanguard Edition
@@ -122,6 +130,18 @@ jobs:
           - `nexos-clean` — Limpieza y privacidad
           - `nexos-netmon` — Monitor de red en tiempo real
           - `nexos-tools` — Instalador de herramientas opcionales
+
+          ### Descarga e instalación
+          La ISO pesa unos 3,9 GiB y GitHub solo admite archivos de menos de
+          2 GiB en un release, así que se publica en partes `nexos-v1-amd64.iso.part-*`.
+
+          ```bash
+          # 1. Descarga todas las partes en la misma carpeta y únelas
+          cat nexos-v1-amd64.iso.part-* > nexos-v1-amd64.iso
+
+          # 2. Verifica la integridad
+          sha256sum -c nexos-v1-amd64.iso.sha256
+          ```
 
           ### Checksums
           Verifica tu descarga con el archivo `.sha256`.
